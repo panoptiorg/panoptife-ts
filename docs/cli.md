@@ -34,11 +34,11 @@ prints one `error:` line that names the problem (see [Errors](#errors)).
 | `--no-adapter-routes` | off | Do not generate HTTP endpoints from adapter `[[handler]] route` templates. |
 | `--no-library-writeback` | off | Disable library write-back (see [how-it-works.md](how-it-works.md#library-write-back)). |
 | `--no-jsx` | off | Do not walk JSX: attribute values and `{…}` children are skipped, `.jsx` and `.cjs` files are not read, and imports do not resolve to `.tsx`/`.jsx` files. Implies the next two. See [how-it-works.md](how-it-works.md#jsx-and-react). |
-| `--no-jsx-components` | off | Do not emit a call site for a component element (`<Child …/>`), and keep the earlier rules for which function a wrapper call (`const X = wrap(…)`, `export default wrap(…)`) stands for. |
+| `--no-jsx-components` | off | Do not emit a call site for a component element (`<Child …/>`), and use the simpler rules for which function a wrapper call (`const X = wrap(…)`, `export default wrap(…)`) stands for. |
 | `--no-jsx-facts` | off | Do not emit the `jsx:html` and `jsx:attr:*` call sites for host-element attributes. |
-| `--no-http-routes` | off | Do not treat route files as endpoints (SvelteKit `+server` files then keep their previous directory-named endpoint) and emit no `HttpRoute` and no server-action endpoints. See [how-it-works.md](how-it-works.md#endpoints-and-routes). |
+| `--no-http-routes` | off | Do not treat route files as endpoints (SvelteKit `+server` files then get a directory-named endpoint) and emit no `HttpRoute` and no server-action endpoints. See [how-it-works.md](how-it-works.md#endpoints-and-routes). |
 | `--no-http-calls` | off | Do not emit the synthetic `http:` call sites at HTTP client calls. See [how-it-works.md](how-it-works.md#http-client-calls). |
-| `--no-try-blocks` | off | Do not walk `try` and `finally` bodies (only `catch`), the behaviour before this flag existed. |
+| `--no-try-blocks` | off | Do not walk `try` and `finally` bodies (only `catch`). |
 | `--no-instance-names` | off | Name a method call on an instance of an imported class `.<method>` again, instead of `<module>.<Class>.<method>` (`pool.query` on `new Pool()` from `pg` is `pg.Pool.query`). See [how-it-works.md](how-it-works.md#functions-and-naming). |
 | `--resolver checker\|syntactic` | `checker` | `syntactic` skips the TypeScript program and resolves through import tables only. It exists for comparison; it resolves less. Any other value exits 2. |
 | `--no-type-anchors` | off | Disable type anchors (made only by the `checker` resolver; see [how-it-works.md](how-it-works.md#the-typescript-program-and-call-resolution)). |
@@ -51,9 +51,9 @@ prints one `error:` line that names the problem (see [Errors](#errors)).
 A flag not in this table is a usage error (exit 2); when it is within edit
 distance 2 of a known flag, the message suggests it.
 
-Every flag from `--no-jsx` to `--no-instance-names`, and `--no-adapter react`,
-switches off one addition and restores the earlier output for it: with all of
-them, the output is byte-identical to the version before they existed.
+Each flag from `--no-jsx` to `--no-instance-names`, and `--no-adapter react`,
+switches off one part of the extraction. Use these flags to find the part that
+causes a difference in the output.
 
 ## Schema discovery
 

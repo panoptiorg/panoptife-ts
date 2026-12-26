@@ -27,7 +27,8 @@ A new adapter needs a fixture and a test; see
 
 `proto/cgf.proto` is a vendored copy of the engine's canonical
 `proto/cgf.proto`. It is loaded at run time, so nothing is generated from it.
-`proto/PROTO_VERSION` records the engine commit it was copied from.
+`proto/PROTO_VERSION` names the version, or the commit, of the engine that it
+was copied from.
 
 ```bash
 scripts/check-proto.sh                       # compare with ../panopticode/proto/cgf.proto
@@ -37,7 +38,7 @@ PC_PROTO_SRC=<path> scripts/check-proto.sh   # compare with another copy
 On any difference, comments included, `check-proto.sh` prints a diff and exits
 1. When the canonical file does not exist it prints a skip line and exits 0. To
 re-vendor, copy the engine's `proto/cgf.proto` over `proto/cgf.proto` and write
-the engine's short commit to `proto/PROTO_VERSION`.
+the version or the short commit of the engine to `proto/PROTO_VERSION`.
 
 ## CI
 

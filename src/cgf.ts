@@ -46,7 +46,7 @@ export interface CgfCodec {
   /** true when the loaded cgf.proto declares GraphqlField.args. */
   hasGraphqlArgs: boolean;
   /** true when the loaded cgf.proto declares CgfPackage.http_routes and
-   *  CallSite.http_call (coverage wave 1); without them neither is emitted */
+   *  CallSite.http_call; without them neither is emitted */
   hasHttp: boolean;
   protoPath: string;
 }

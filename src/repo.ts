@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
 
 const SRC_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.svelte']);
-/** coverage wave 1 §3.1: React code also lives in `.jsx`, and CommonJS
+/** React code also lives in `.jsx`, and CommonJS
  *  modules in `.cjs`. Joined to the walk with JSX on (`--no-jsx` keeps the
  *  previous walk byte for byte). */
 const SRC_EXT_JSX = new Set([...SRC_EXT, '.jsx', '.cjs']);
@@ -39,14 +39,14 @@ export interface RepoInfo {
   alias: Array<{ prefix: string; target: string }>;
   schemaPaths: string[];
   /** `.tsx`/`.jsx` (and `index.tsx`/`index.jsx`) are import candidates — the
-   *  `--no-jsx` switch (coverage wave 1 §3.1) */
+   *  `--no-jsx` switch */
   jsx: boolean;
 }
 
 export interface LoadOpts {
-  /** coverage wave 1 §3.1 — walk `.jsx`/`.cjs`, resolve imports to `.tsx`/`.jsx` */
+  /** walk `.jsx`/`.cjs`, resolve imports to `.tsx`/`.jsx` */
   jsx?: boolean;
-  /** coverage wave 1 §3.3 — top-level directories walked even when `src/`
+  /** top-level directories walked even when `src/`
    *  exists (Next.js serves a root `app/`/`pages/` over `src/app`) */
   extraRoots?: string[];
 }
@@ -134,9 +134,9 @@ function svelteAliases(dir: string): Array<{ prefix: string; target: string }> {
 /**
  * `compilerOptions.paths` from tsconfig.json AND its relative `extends` chain.
  * SvelteKit generates `.svelte-kit/tsconfig.json` and puts EVERY project alias
- * there (`$gatewayService`, `$shared`, `$apps`, …) — the repo's own tsconfig
+ * there (`$services`, `$shared`, `$apps`, …) — the repo's own tsconfig
  * only extends it. Skipping that file is what left a project alias such as
- * `$gatewayService/core/client` unresolved (checker resolution). Paths are
+ * `$services/core/client` unresolved (checker resolution). Paths are
  * resolved against the declaring file's own directory, then made repo-relative;
  * anything outside the repo is dropped. Package `extends` (node_modules) is not
  * followed — those never carry in-repo paths.
@@ -215,7 +215,7 @@ export function loadRepo(
     havePrefix.add(a.prefix);
     alias.push(a);
   }
-  // longest prefix first so `$gatewayService` beats `$g`
+  // longest prefix first so `$services` beats `$s`
   alias.sort((a, b) => b.prefix.length - a.prefix.length || (a.prefix < b.prefix ? -1 : 1));
   const roots = fs.existsSync(path.join(abs, 'src')) ? ['src'] : [''];
   if (roots[0] === 'src') {

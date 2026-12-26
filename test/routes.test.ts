@@ -1,4 +1,4 @@
-// File-system routes (coverage wave 1 §3.3): every route file convention the
+// File-system routes: every route file convention the
 // frontend knows becomes `Endpoint{HTTP}` keyed on the route's contract iid,
 // plus an `HttpRoute` the core links client calls to. Next.js conventions apply
 // only to a repo that looks like Next.

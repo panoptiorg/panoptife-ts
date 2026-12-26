@@ -76,7 +76,7 @@ export interface InvokeRule {
 }
 
 /**
- * A hook that returns `[state, setter]` (coverage wave 1 §3.2): in the
+ * A hook that returns `[state, setter]`: in the
  * function that destructures it, every call of the setter writes its argument
  * into the state variable, and a functional update `set(prev => f(prev))` reads
  * the state and writes `f`'s result. Name-based and same-function, which the

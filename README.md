@@ -15,7 +15,11 @@ own code, and which GraphQL fields and HTTP routes it is sent to. Each GraphQL
 call is named after its schema field and each HTTP call after its method and
 path, and the [Go frontend][go] names the matching resolver or route the same
 way, so the engine can follow a value from a page into a Go backend. Vue and
-Angular templates are not read.
+Angular templates are not read. See [Limits](docs/limits.md).
+
+Use these facts with `panopticode taint`: the other analysis, `panopticode scan`,
+is for Go services only. Use `pc-fe-ts` 1.0.0 with engine 1.0.0. `taint` of 1.0.0
+also reads the CGF that older frontends wrote.
 
 **Overview, diagrams and live examples: [panopti.org](https://panopti.org)**
 
@@ -26,8 +30,8 @@ against `SHA256SUMS` from the same release:
 
 <!-- x-release-please-start-version -->
 ```bash
-base=https://github.com/panoptiorg/panoptife-ts/releases/download/v0.5.0
-file=panoptiorg-panoptife-ts-0.5.0.tgz
+base=https://github.com/panoptiorg/panoptife-ts/releases/download/v1.0.0
+file=panoptiorg-panoptife-ts-1.0.0.tgz
 curl -fLO $base/$file -O $base/SHA256SUMS
 shasum -a 256 -c --ignore-missing SHA256SUMS
 npm install -g ./$file
@@ -53,11 +57,12 @@ From a source checkout:
 ```
 
 To get findings, run the [engine][core] over this output together with the Go
-services the app calls. The engine repository ships those pre-extracted. With
-the engine built in a sibling checkout:
+services that the app calls. The engine repository has their facts in
+`testdata/cgf`. This example needs `panopticode` on your `PATH`, `jq`, and an
+engine checkout next to this one:
 
 ```console
-$ ../panopticode/core/target/debug/panopticode taint --catalog ../panopticode/catalog.example.toml \
+$ panopticode taint --catalog ../panopticode/catalog.example.toml \
     --cgf out/webapp --cgf ../panopticode/testdata/cgf/federation --cgf ../panopticode/testdata/cgf/backend \
     > chains.json 2> taint.log
 $ jq -r '.[] | select(.source_repo == "webapp") | [.sink_class, .source_fn,
@@ -79,12 +84,13 @@ findings stay inside the app.
 |---|---|
 | [CLI](docs/cli.md) | every flag, schema discovery, adapter selection, exit codes |
 | [Merge-request mode](docs/cli.md#merge-request-mode) | `--mode mr --base <sha> --head <sha>` writes `manifest.json` naming what an MR touches |
+| [Limits](docs/limits.md) | what the frontend does not see, and where it reports too much |
 | [How it works](docs/how-it-works.md) | Svelte lowering, JSX and React, call resolution, endpoints and routes, the GraphQL join, HTTP client calls, known gaps |
 | [Adapters](adapters/README.md) | the shipped adapters, and how to write one for your GraphQL client |
 | [fixtures/webapp](https://github.com/panoptiorg/panoptife-ts/tree/main/fixtures/webapp) | the example app used above |
 | [fixtures/reactapp](https://github.com/panoptiorg/panoptife-ts/tree/main/fixtures/reactapp), [fixtures/nextapp](https://github.com/panoptiorg/panoptife-ts/tree/main/fixtures/nextapp) | a React single-page app and a Next.js app |
 
-## Contributions 
+## Contributions
 Are welcome; see
 [CONTRIBUTING.md](https://github.com/panoptiorg/panoptife-ts/blob/main/CONTRIBUTING.md). Licensed under [Apache-2.0](LICENSE).
 

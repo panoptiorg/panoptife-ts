@@ -1,4 +1,4 @@
-// The HTTP boundary (coverage wave 1 §1.1, §3.3, §3.4): the canonical path
+// The HTTP boundary: the canonical path
 // both sides of an HTTP contract are keyed on.
 //
 // A server route and a client call meet only through `ContractIID("http:" +
@@ -13,7 +13,7 @@ import { contractIID } from './hash.js';
 export const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 
 /**
- * Canonical path template (§1.1): no scheme/authority/query/fragment, empty
+ * Canonical path template: no scheme/authority/query/fragment, empty
  * segments dropped, any parameter segment `{}` whatever its syntax (`{id}`,
  * `:id`, `[id]`, a template hole, a partly dynamic `v{}.json`), a catch-all
  * `{*}` and nothing after it. A client's unresolved base URL is a leading `{}`
@@ -56,7 +56,7 @@ export function httpContractIID(method: string, path: string): Uint8Array {
 }
 
 /**
- * coverage wave 1 §3.4 — the HTTP clients a call is recognised as. Detection is
+ * The HTTP clients a call is recognised as. Detection is
  * by the RESOLVED BINDING of the callee (the import it came from, a global, or
  * an instance a factory made), never by `callee_fqn`: naming is syntactic, so
  * `axios.get`, `ky.get` and `api.get` all name as `.get`.

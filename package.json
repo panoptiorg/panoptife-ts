@@ -3,6 +3,15 @@
   "version": "0.5.0",
   "description": "TypeScript/Svelte frontend for Panopticode: emits CGF (Code Graph Facts) from a SvelteKit-shaped repo",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/panoptiorg/panoptife-ts.git"
+  },
+  "homepage": "https://panopti.org",
+  "bugs": "https://github.com/panoptiorg/panoptife-ts/issues",
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "bin": {
     "pc-fe-ts": "bin/pc-fe-ts"
@@ -23,7 +32,8 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "check-proto": "./scripts/check-proto.sh",
-    "extract-fixture": "./scripts/extract-fixture.sh"
+    "extract-fixture": "./scripts/extract-fixture.sh",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "graphql": "^16.9.0",

@@ -34,7 +34,7 @@ export interface CallSite {
   dispatchConfidence?: number;
   /** WS-A addition; emitted only when the loaded descriptor has the field. */
   argNames?: string[];
-  /** coverage wave 1 §3.4 — set only on a synthetic HTTP client site */
+  /** set only on a synthetic HTTP client site */
   httpCall?: HttpCall;
 }
 
@@ -83,7 +83,7 @@ export interface Endpoint {
   name: string;
 }
 
-/** coverage wave 1 §3.3 — a server-side route, the contract an HttpCall links to */
+/** a server-side route, the contract an HttpCall links to */
 export interface HttpRoute {
   iid: Uint8Array;
   method: string;

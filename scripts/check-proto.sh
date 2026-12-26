@@ -9,8 +9,8 @@
 #   PC_PROTO_SRC=<path> scripts/check-proto.sh
 #
 # Exit 0 = identical (or no sibling checkout to compare against), 1 = drift.
-# Note: comments in the canonical file may still carry pre-release example
-# strings; a comment-only diff is drift too — re-vendor and re-record the sha.
+# A difference in comments only is drift too: copy the file again and record
+# the new commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,6 +27,6 @@ if diff -u "$MINE" "$SRC"; then
 else
   echo "check-proto: DRIFT — $MINE differs from $SRC" >&2
   echo "  update the copy and write the new short sha into proto/PROTO_VERSION" >&2
-  echo "  (a comment-only diff means the canonical file has not been re-vendored yet)" >&2
+  echo "  (a difference in comments only also counts)" >&2
   exit 1
 fi

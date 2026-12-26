@@ -87,7 +87,7 @@ export const ASSIGN_SINK_PROPS = new Set([
 ]);
 
 /**
- * coverage wave 1 §3.1 — intrinsic-element attributes that are sinks, as
+ * Intrinsic-element attributes that are sinks, as
  * synthetic `jsx:` call sites (the `svelte:` template facts' React twin).
  * react-dom 19 rewrites a `javascript:` URL in these to a throwing URL
  * (`sanitizeURL`: `href`, `src`, `action`, `formAction`, `xlinkHref`, and `data`
