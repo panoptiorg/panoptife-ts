@@ -93,7 +93,7 @@ factories = ['getSdk']
     expect(s.handleMethods.get('mutationFn')).toEqual(['mutate', 'mutateAsync']);
   });
 
-  it('reads [[state_hook]] and [[thunk_hof]] (coverage wave 1 §3.2)', () => {
+  it('reads [[state_hook]] and [[thunk_hof]]', () => {
     const a = parseAdapter(
       'name = "x"\n[[state_hook]]\nname = "useSignal"\nstate = 1\nsetter = 0\n[[thunk_hof]]\nname = "compute"\nfn_arg = 1\n',
       't',

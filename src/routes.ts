@@ -1,4 +1,4 @@
-// File-system route conventions (coverage wave 1 §3.3): which files ARE an
+// File-system route conventions: which files ARE an
 // HTTP surface, under which URL template, and which handler parameters carry
 // the request. One table for every meta-framework the frontend knows, so the
 // next convention is one row, not another special case in the analyzer.
@@ -25,7 +25,7 @@ import { canonPath } from './http.js';
 export interface RouteDecl {
   /** upper case; `*` = any method (a Pages API handler serves them all) */
   method: string;
-  /** canonical template (§1.1) — the contract key */
+  /** canonical template (`canonPath`) — the contract key */
   path: string;
   /** as derived from the file path, `/api/users/[id]` — reporting only; it
    *  also names the contract endpoint, which several handlers can share */
@@ -39,9 +39,9 @@ export interface RouteDecl {
 }
 
 /** how a route file's handlers are found */
-export type RouteHandlers = 'verbs' | 'default';
+type RouteHandlers = 'verbs' | 'default';
 
-export interface RouteFile {
+interface RouteFile {
   framework: string;
   display: string;
   handlers: RouteHandlers;

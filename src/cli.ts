@@ -7,11 +7,18 @@
 //                  [--top-opaque N] [--json-stats <file>] [--quiet]
 //                  [--resolver checker|syntactic] [--no-type-anchors]
 //                  [--mode main|mr] [--base <sha>] [--head <sha>]
+//   pc-fe-ts facts <folder> --out <folder for the facts> [--leave-out <regex>] [--rows <file>]
+//   pc-fe-ts flowir-dump <file-or-dir>…
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { listAdapters } from './adapter.js';
 import { build } from './analyze.js';
 import { loadCodec } from './cgf.js';
+import { dumpText } from './flowir/dump.js';
+import type { FlowPackageObj } from './flowir/package.js';
+import { loadFlowIrCodec } from './flowir/pb.js';
 import { UserError } from './errors.js';
+import { writeProject } from './facts/command.js';
 
 const USAGE =
   'usage: pc-fe-ts build --repo <dir> --out <dir> [--repo-id <id>] [--schema <path>]…\n' +
@@ -23,6 +30,8 @@ const USAGE =
   '                     [--top-opaque <n>] [--json-stats <file>] [--quiet]\n' +
   '                     [--resolver checker|syntactic] [--no-type-anchors]\n' +
   '                     [--mode main|mr] [--base <sha>] [--head <sha>]\n' +
+  '       pc-fe-ts facts <folder> --out <folder for the facts> [--leave-out <regex>] [--rows <file>]\n' +
+  '       pc-fe-ts flowir-dump <file-or-dir>…\n' +
   '       pc-fe-ts --version\n';
 
 /** Flags that take a value, and flags that do not. */
@@ -97,6 +106,36 @@ function packageVersion(): string {
   return (JSON.parse(fs.readFileSync(pkg, 'utf8')) as { version: string }).version;
 }
 
+/** The facts of one project for `panopticode scan`. */
+function facts(argv: string[]): void {
+  let folder: string | undefined;
+  let out: string | undefined;
+  let leaveOut: RegExp | undefined;
+  let rows: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a !== '--out' && a !== '--leave-out' && a !== '--rows') {
+      if (a.startsWith('-') || folder !== undefined) throw usageError(`unexpected argument ${a}`);
+      folder = a;
+      continue;
+    }
+    const value = argv[++i];
+    if (value === undefined) throw usageError(`${a} needs a value`);
+    if (a === '--out') out = value;
+    else if (a === '--rows') rows = value;
+    else {
+      try {
+        leaveOut = new RegExp(value);
+      } catch {
+        throw usageError(`--leave-out is no regular expression: ${value}`);
+      }
+    }
+  }
+  if (folder === undefined || out === undefined) throw usageError('facts needs a folder and --out');
+  if (!fs.existsSync(folder)) throw new UserError(`not found: ${folder}`);
+  writeProject({ folder, out, leaveOut, rows, version: packageVersion(), say: (line) => process.stderr.write(`${line}\n`) });
+}
+
 /** Runs the CLI and returns its exit code. */
 export function main(argv: string[]): number {
   if (argv.length === 0) {
@@ -121,6 +160,33 @@ function run(argv: string[]): void {
   }
   if (cmd === '--help' || cmd === '-h' || argv.includes('--help') || argv.includes('-h')) {
     process.stdout.write(helpText());
+    return;
+  }
+  if (cmd === 'facts') {
+    facts(argv.slice(1));
+    return;
+  }
+  if (cmd === 'flowir-dump') {
+    const files = argv.slice(1);
+    if (!files.length) throw usageError('flowir-dump needs a file or directory');
+    const codec = loadFlowIrCodec();
+    let out = '';
+    const walk = (p: string): void => {
+      const st = fs.statSync(p);
+      if (st.isDirectory()) {
+        for (const e of fs.readdirSync(p).sort()) {
+          if (e.endsWith('.pb')) walk(path.join(p, e));
+        }
+        return;
+      }
+      const pkg = codec.decodePackage(fs.readFileSync(p)) as FlowPackageObj;
+      out += `# ${p}\n${dumpText(pkg)}`;
+    };
+    for (const f of files) {
+      if (!fs.existsSync(f)) throw new UserError(`not found: ${f}`);
+      walk(f);
+    }
+    process.stdout.write(out);
     return;
   }
   if (cmd !== 'build') throw usageError(`unknown command '${cmd}'`);

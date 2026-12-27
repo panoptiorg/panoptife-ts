@@ -25,19 +25,20 @@ A new adapter needs a fixture and a test; see
 
 ## Protobuf
 
-`proto/cgf.proto` is a vendored copy of the engine's canonical
-`proto/cgf.proto`. It is loaded at run time, so nothing is generated from it.
-`proto/PROTO_VERSION` records the engine commit it was copied from.
+`proto/cgf.proto` (for `build`) and `proto/flowir.proto` (for `facts`) are
+vendored copies of the engine's canonical files in `proto/`. They are loaded at
+run time, so nothing is generated from them. `proto/PROTO_VERSION` names the
+version, or the commit, of the engine that they were copied from.
 
 ```bash
-scripts/check-proto.sh                       # compare with ../panopticode/proto/cgf.proto
-PC_PROTO_SRC=<path> scripts/check-proto.sh   # compare with another copy
+scripts/check-proto.sh                         # compare with ../panopticode/proto
+PC_PROTO_SRC=<folder> scripts/check-proto.sh   # compare with another copy
 ```
 
 On any difference, comments included, `check-proto.sh` prints a diff and exits
-1. When the canonical file does not exist it prints a skip line and exits 0. To
-re-vendor, copy the engine's `proto/cgf.proto` over `proto/cgf.proto` and write
-the engine's short commit to `proto/PROTO_VERSION`.
+1. When a canonical file does not exist it prints a skip line and goes on. To
+re-vendor, copy both files from the engine's `proto/` over those here and write
+the version or the short commit of the engine to `proto/PROTO_VERSION`.
 
 ## CI
 

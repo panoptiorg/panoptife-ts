@@ -25,7 +25,7 @@ import {
   writeManifest,
 } from './manifest.js';
 import type { CallSite, CgfPackage, Endpoint, Fn, HttpRoute, Span } from './model.js';
-import { listAdapters, loadAdapters, repoDeps, AdapterSet, type HandlerRule, type InvokeRule } from './adapter.js';
+import { listAdapters, loadAdapters, repoDeps, AdapterSet, type HandlerRule } from './adapter.js';
 import {
   assignSinkName,
   CTOR_TYPES,
@@ -79,9 +79,9 @@ interface FnSpec {
   varsProp?: string;
   /** SvelteKit server endpoint this function implements */
   endpoint?: string;
-  /** coverage wave 1 §3.3 — the file-system routes this function serves */
+  /** the file-system routes this function serves */
   routes?: RouteDecl[];
-  /** coverage wave 1 §3.3 — a Next.js server action: every parameter is request data */
+  /** a Next.js server action: every parameter is request data */
   action?: boolean;
   /** the declaration node the checker will hand back for this function */
   decl?: ts.Node;
@@ -136,7 +136,7 @@ export interface Stats {
   warnings: string[];
   /** adapters in effect (adapters); empty === `--no-adapters` */
   adapters: string[];
-  /** coverage wave 1 §3.1 — component elements emitted as call sites … */
+  /** component elements emitted as call sites … */
   jsxComponents: number;
   /** … of those, bound STATIC to an in-repo component */
   jsxComponentsResolved: number;
@@ -144,14 +144,14 @@ export interface Stats {
   jsxFacts: number;
   /** the repo's react major (installed, else the package.json range's minimum); null = unknown */
   reactMajor: number | null;
-  /** coverage wave 1 §3.3 — the repo looks like Next.js, so its conventions apply */
+  /** the repo looks like Next.js, so its conventions apply */
   nextjs: boolean;
   /** HttpRoute rows emitted, in total and per convention */
   httpRoutes: number;
   httpRoutesByFramework: Record<string, number>;
   /** Next.js server actions (Endpoint, every parameter untrusted, no route) */
   serverActions: number;
-  /** coverage wave 1 §3.4 — synthetic HTTP client sites … */
+  /** synthetic HTTP client sites … */
   httpCalls: number;
   /** … whose path has at least one literal segment */
   httpCallsResolvedPath: number;
@@ -164,7 +164,7 @@ export interface Stats {
   mrChangedFns?: number;
 }
 
-export interface BuildOpts {
+interface BuildOpts {
   repoDir: string;
   repoId?: string;
   outDir: string;
@@ -198,7 +198,7 @@ export interface BuildOpts {
    */
   libraryWriteback?: boolean;
   /**
-   * Walk JSX (coverage wave 1 §3.1, default on): attribute initializers and
+   * Walk JSX (default on): attribute initializers and
    * `{…}` children are not `Expression` children of an element, so before this
    * every `onClick={() => …}` body in a `.tsx` was invisible. Also joins `.jsx`
    * and `.cjs` to the walk and `.tsx`/`.jsx` to import resolution. `false`
@@ -206,13 +206,13 @@ export interface BuildOpts {
    */
   jsx?: boolean;
   /** `<Child …/>` is a STATIC call of `Child` with the props object as arg 0
-   *  (§3.1, default on; `--no-jsx-components`) */
+   *  (default on; `--no-jsx-components`) */
   jsxComponents?: boolean;
-  /** intrinsic-element sink facts `jsx:html`, `jsx:attr:<name>` (§3.1, default
+  /** intrinsic-element sink facts `jsx:html`, `jsx:attr:<name>` (default
    *  on; `--no-jsx-facts`) */
   jsxFacts?: boolean;
   /**
-   * File-system routes (coverage wave 1 §3.3, default on): SvelteKit `+server`
+   * File-system routes (default on): SvelteKit `+server`
    * verbs and the Next.js conventions become `Endpoint{HTTP}` keyed on the
    * route's contract iid, plus an `HttpRoute`; Next server actions become
    * endpoints with every parameter untrusted. `false` (`--no-http-routes`)
@@ -220,7 +220,7 @@ export interface BuildOpts {
    */
   httpRoutes?: boolean;
   /**
-   * HTTP client sites (coverage wave 1 §3.4, default on): at a `fetch`, axios,
+   * HTTP client sites (default on): at a `fetch`, axios,
    * ky or ofetch request, a synthetic `http:<METHOD> <path>` site (argc 1,
    * resultc 0, `http_call` set) in ADDITION to the ordinary call site, every
    * data argument flowing into its port 0. Unlinked it is inert. `false`
@@ -231,9 +231,8 @@ export interface BuildOpts {
    * Walk `try { … }` and `finally { … }` bodies (default on). `ts.isStatement`
    * is false for a Block whose parent is a TryStatement, so the generic
    * statement walk never entered them — only `catch` was walked, and every call
-   * inside a `try` was invisible (found running coverage wave 1 on real React
-   * code: a third of the HTTP calls sit in a `try`). `false` (`--no-try-blocks`)
-   * reproduces the previous emission.
+   * inside a `try`, where HTTP calls often are, would be invisible. `false`
+   * (`--no-try-blocks`) walks only `catch`.
    */
   tryBlocks?: boolean;
   /**
@@ -567,12 +566,12 @@ function endpointNameFor(
   return ok ? `${sym} ${path.posix.dirname(rel)}` : undefined;
 }
 
-/** BuildOpts switches pass A needs (coverage wave 1) */
+/** BuildOpts switches pass A needs */
 interface ParseFlags {
-  /** §3.1 component resolution: `export default wrap(function C…)` is a function,
+  /** component resolution: `export default wrap(function C…)` is a function,
    *  `const X = lazy(() => import(…))` is NOT one (the wrapper is walked through) */
   jsxComponents: boolean;
-  /** §3.3: a nested function with a `'use server'` directive is an action, so it
+  /** file-system routes: a nested function with a `'use server'` directive is an action, so it
    *  is emitted as `<parent>.$<name>` even when nothing calls it by name */
   serverActions: boolean;
   /** to tell a function REFERENCE among a wrapper's arguments (`wrappedBody`) */
@@ -639,7 +638,7 @@ function isFunctionRef(e: ts.Expression, ch: ts.TypeChecker | null): boolean {
 }
 
 /**
- * The function `X = wrap(…)` / `export default wrap(…)` is (coverage wave 1):
+ * The function `X = wrap(…)` / `export default wrap(…)` is:
  *  - a known identity wrapper (`memo`, `forwardRef`, adapter `[[identity_hof]]`)
  *    wraps ARG 0: that inline function, or nothing here when arg 0 is a
  *    reference or an import thunk (resolution walks those) — never a later
@@ -934,7 +933,7 @@ function parseFile(
         consumed.add(st);
         continue;
       }
-      // coverage wave 1 §3.1: `export default memo(function Panel(…) {…})` — the
+      // `export default memo(function Panel(…) {…})` — the
       // same wrapper rule a `const X = wrap(fn)` gets
       const call = unwrap(st.expression);
       const cb = flags.jsxComponents && ts.isCallExpression(call) ? wrappedBody(call, ad, flags) : null;
@@ -1113,7 +1112,7 @@ function parseFile(
 }
 
 // ---------------------------------------------------------------------------
-// pass A' — file-system routes (coverage wave 1 §3.3)
+// pass A' — file-system routes
 // ---------------------------------------------------------------------------
 
 /** a top-level function by local name, through `const GET = handler` */
@@ -1256,7 +1255,6 @@ interface Resolved {
   arg0IsReceiver: boolean;
   /** extra arg values prepended (the receiver) */
   receiver?: ts.Expression;
-  argNames?: string[];
   /** synthetic zero-arg source call site: ignore the real arguments */
   dropArgs?: boolean;
   /** resolution came from the type checker, not the import table */
@@ -1319,7 +1317,7 @@ class Emitter {
   anchorsOn = false;
   /** BuildOpts.libraryWriteback */
   libWriteback = true;
-  /** BuildOpts.jsx / jsxComponents / jsxFacts (coverage wave 1 §3.1); the
+  /** BuildOpts.jsx / jsxComponents / jsxFacts; the
    *  identity-wrapper additions component resolution needs (`export default
    *  memo(C)`, `lazy(() => import(…))`) are part of jsxComponents */
   jsx = true;
@@ -1327,7 +1325,7 @@ class Emitter {
   jsxFacts = true;
   /** the repo renders with react-dom >= 19, which neutralises `javascript:` URLs */
   reactSanitizesUrls = false;
-  /** BuildOpts.httpCalls (coverage wave 1 §3.4) */
+  /** BuildOpts.httpCalls */
   httpCalls = true;
   /** BuildOpts.tryBlocks */
   tryBlocks = true;
@@ -1526,7 +1524,7 @@ class Emitter {
             next = symbolOfRef(ch, d.initializer);
           } else if (ts.isExportAssignment(d)) {
             next = symbolOfRef(ch, d.expression);
-            // coverage wave 1 §3.1: `export default memo(Child)` is the other
+            // `export default memo(Child)` is the other
             // half of the component idiom; walk the wrapper as for a const
             const call = unwrap(d.expression);
             if (!next && this.jsxComponents && ts.isCallExpression(call) && call.arguments.length) {
@@ -1671,7 +1669,7 @@ class Emitter {
     return typeof r === 'string' ? r : null;
   }
 
-  /** coverage wave 1 §3.1: `lazy(() => import('./X'))` — an identity wrapper
+  /** `lazy(() => import('./X'))` — an identity wrapper
    *  handed an import THUNK stands for the module's entry function, so
    *  `<X a={v}/>` binds to X's default export instead of to the thunk. */
   importThunkTarget(arg: ts.Expression): { unit: FileUnit; spec: FnSpec } | null {
@@ -1880,10 +1878,10 @@ interface FnCtx {
   boundAgg: number;
   /** return targets of closures being inlined with their returns CAPTURED
    *  (innermost last); empty == returns reach the function's own OUT_RETURN,
-   *  the inlining rule every closure followed before coverage wave 1 */
+   *  the inlining rule a closure follows when its value is not asked for */
   retTo: number[];
   /** adapter `[[state_hook]]` setter BINDING -> its state variable, for this
-   *  function and every closure inlined into it (coverage wave 1 §3.2). Keyed
+   *  function and every closure inlined into it. Keyed
    *  by declaration so a shadowing `const setV = …` or a nested component's own
    *  `setX` never writes into the wrong state; by name only without a checker. */
   setters: Map<ts.Node | string, string>;
@@ -2129,7 +2127,7 @@ class FnFlow {
     return v;
   }
 
-  // ---- JSX (coverage wave 1 §3.1) ---------------------------------------
+  // ---- JSX ---------------------------------------
 
   /**
    * A JSX element. Attribute initializers and `{…}` children are not
@@ -2586,7 +2584,7 @@ class FnFlow {
     // library call: nothing in-repo will summarise it, so a catalog propagator
     // is the only thing that can say it writes into an argument
     const library = this.c.em.libWriteback && r.calleeIids.length === 0 && r.kind !== CallKind.INVOKES_REMOTE;
-    // coverage wave 1 §3.2 — `setS(v)` writes into `s`; `useMemo(() => e)` IS e
+    // state hooks: `setS(v)` writes into `s`; `useMemo(() => e)` IS e
     const callee = unwrap(n.expression);
     const state = ts.isIdentifier(callee) && this.c.setters.size ? this.setterState(callee) : undefined;
     const thunkIdx = this.c.em.ad.thunkHofs.get(lastName(n.expression));
@@ -2647,7 +2645,7 @@ class FnFlow {
     return d ? this.c.setters.get(d) : undefined;
   }
 
-  // ---- HTTP client sites (coverage wave 1 §3.4) ---------------------------
+  // ---- HTTP client sites ---------------------------
 
   /**
    * The request a call makes, when its callee is bound to an HTTP client: the
@@ -2698,7 +2696,7 @@ class FnFlow {
     if (base !== null && !isAbsoluteUrl(t)) t = joinBase(base, t);
     // `get('articles')` resolves against a base the code sets elsewhere
     // (`axios.defaults.baseURL = …`) or against the page: only a suffix is
-    // known, which is the leading `{}` of §1.1 rule 5
+    // known, which is the leading `{}` of an unresolved base URL
     if (!isAbsoluteUrl(t) && !t.startsWith('/') && !t.startsWith('{}')) t = '{}/' + t;
     return { method, path: canonPath(t) };
   }
@@ -2861,7 +2859,7 @@ class FnFlow {
    * chains, `new URL(path, base)`; each hole a constant the checker knows (a
    * `const` string, a literal type) or a local `const`'s own initializer, else
    * `{}`. An env read or unknown base at the start is therefore the leading
-   * `{}` the canonical form keeps (§1.1 rule 5).
+   * `{}` the canonical form keeps.
    */
   private urlTemplate(e0: ts.Expression | undefined, depth = 0): string {
     if (!e0 || depth > 4) return '{}';
@@ -3130,7 +3128,7 @@ class FnFlow {
 
   /**
    * Inline a closure whose returns go to a fresh value instead of the enclosing
-   * function's OUT_RETURN (coverage wave 1): a JSX event handler's return is
+   * function's OUT_RETURN: a JSX event handler's return is
    * ignored by React, and `useMemo(() => e)`'s is the call's result. Returns
    * that value.
    */
@@ -3392,7 +3390,7 @@ function finish(
     flow,
   };
   if (spec.routes?.length) {
-    // coverage wave 1 §3.3: bound to the route's CONTRACT endpoint, the iid a
+    // bound to the route's CONTRACT endpoint, the iid a
     // client HttpCall links to; the request params are the untrusted ones
     const seen = new Set<string>();
     fn.bindsTo = [];
@@ -3428,7 +3426,7 @@ export function build(opts: BuildOpts): Stats {
   const jsx = opts.jsx ?? true;
   // an older cgf.proto (PC_CGF_PROTO) without the HTTP fields: neither is emitted
   const httpRoutes = (opts.httpRoutes ?? true) && opts.codec.hasHttp;
-  // coverage wave 1 §3.3: Next.js conventions only for a repo that looks like
+  // Next.js conventions only for a repo that looks like
   // Next; a root `app/`/`pages/` is served even when `src/` exists
   const next = httpRoutes && looksLikeNext(path.resolve(opts.repoDir), repoDeps(opts.repoDir));
   const repo = loadRepo(opts.repoDir, opts.repoId, opts.schemas ?? [], {
@@ -3657,7 +3655,7 @@ export function build(opts: BuildOpts): Stats {
 
 /**
  * One route -> its contract endpoint (once per iid in the repo) and one
- * `HttpRoute` row per handler (coverage wave 1 §3.3). `endpoint_iid == iid`:
+ * `HttpRoute` row per handler. `endpoint_iid == iid`:
  * the endpoint IS the contract, as for gRPC methods and GraphQL fields.
  */
 function emitRoutes(em: Emitter, pkg: CgfPackage, spec: FnSpec, fn: Fn, seen: Set<string>): void {
@@ -3793,7 +3791,7 @@ function emitEmptyOutputWarnings(
 }
 
 /**
- * The react major the repo renders with (coverage wave 1 §3.1): the MINIMUM
+ * The react major the repo renders with: the MINIMUM
  * major its `package.json` range allows (`^18.3.0 || ^19.0.0` -> 18). Only the
  * declared range counts, never an installed `node_modules`, so the same commit
  * extracts to the same bytes on every machine. Null when the range says nothing
@@ -3819,7 +3817,7 @@ export function reactMajor(repoDir: string): number | null {
   return majors.length ? Math.min(...majors) : null;
 }
 
-export function sanitize(s: string): string {
+function sanitize(s: string): string {
   return s.replace(/[/\\:]/g, '_');
 }
 

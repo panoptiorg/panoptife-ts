@@ -327,7 +327,7 @@ export async function load(key: string) { return key; }
       .sort();
 
   it('only SvelteKit route exports become endpoints', () => {
-    // a `+server` verb is a file-system ROUTE (coverage wave 1 §3.3): named and
+    // a `+server` verb is a file-system ROUTE: named and
     // keyed by its URL template, so a client call can link to it
     expect(endpointNames(d)).toEqual(['GET /b/__data.json', 'GET /c', 'POST /a']);
     const routes = d.packages.flatMap((p) => (p.httpRoutes ?? []) as Array<Record<string, unknown>>);

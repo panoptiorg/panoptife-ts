@@ -1,4 +1,4 @@
-// The HTTP boundary (coverage wave 1 §1.1): the canonical path is the join key
+// The HTTP boundary: the canonical path is the join key
 // between a client call and a server route in ANY language, so it is pinned by
 // the vectors the core repository ships. An embedded copy keeps the test
 // meaningful without the sibling checkout (as `scripts/check-proto.sh` treats
@@ -21,7 +21,7 @@ interface Vectors {
 }
 const load = (p: string): Vectors => JSON.parse(fs.readFileSync(p, 'utf8')) as Vectors;
 
-describe('canonical HTTP path (§1.1)', () => {
+describe('canonical HTTP path', () => {
   it('passes every embedded vector', () => {
     const v = load(EMBEDDED).vectors;
     expect(v.length).toBeGreaterThan(10);
@@ -51,7 +51,7 @@ describe('canonical HTTP path (§1.1)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// client sites (§3.4)
+// client sites
 // ---------------------------------------------------------------------------
 
 const CLIENTS = {
@@ -90,7 +90,7 @@ export function shadow(fetch: (x: string) => void) { fetch('/not/a/client'); }
 `,
 };
 
-describe('HTTP client sites (§3.4)', () => {
+describe('HTTP client sites', () => {
   const d = extract(CLIENTS, { noAdapters: true });
   const f = fn(d, 'calls.ts:calls');
   const http = callsites(f).filter((c) => c.httpCall);

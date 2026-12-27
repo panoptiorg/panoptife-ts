@@ -14,10 +14,10 @@
 // `[table]`, nested/dotted keys, inline tables, multi-line arrays, datetimes.
 // The adapter schema is designed to stay inside this subset.
 
-export type TomlValue = string | number | boolean | Array<string | number | boolean>;
+type TomlValue = string | number | boolean | Array<string | number | boolean>;
 export type TomlTable = Record<string, TomlValue>;
 
-export interface TomlDoc {
+interface TomlDoc {
   /** root-level `key = value` pairs */
   root: TomlTable;
   /** `[[name]]` sections, in file order */
@@ -139,13 +139,6 @@ export function num(t: TomlTable, k: string, where: string): number | undefined 
   const v = t[k];
   if (v === undefined) return undefined;
   if (typeof v !== 'number') throw new Error(`${where}: ${k} must be an integer`);
-  return v;
-}
-
-export function bool(t: TomlTable, k: string, where: string): boolean | undefined {
-  const v = t[k];
-  if (v === undefined) return undefined;
-  if (typeof v !== 'boolean') throw new Error(`${where}: ${k} must be true or false`);
   return v;
 }
 

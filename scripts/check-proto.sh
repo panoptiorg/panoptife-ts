@@ -1,32 +1,34 @@
 #!/usr/bin/env bash
-# Drift check for the vendored CGF contract.
+# Drift check for the vendored contracts with the engine.
 #
-# `proto/cgf.proto` here is a COPY. The canonical file lives in the panopticode
-# core repo; `proto/PROTO_VERSION` records the commit it was taken from. When a
-# checkout of that repo sits next to this one, diff the two.
+# `proto/cgf.proto` and `proto/flowir.proto` here are COPIES. The canonical files
+# live in the panopticode core repo; `proto/PROTO_VERSION` records the version or
+# the commit they were taken from. When a checkout of that repo sits next to this
+# one, diff them.
 #
-#   scripts/check-proto.sh                 # ../panopticode/proto/cgf.proto
-#   PC_PROTO_SRC=<path> scripts/check-proto.sh
+#   scripts/check-proto.sh                 # ../panopticode/proto
+#   PC_PROTO_SRC=<folder> scripts/check-proto.sh
 #
 # Exit 0 = identical (or no sibling checkout to compare against), 1 = drift.
-# Note: comments in the canonical file may still carry pre-release example
-# strings; a comment-only diff is drift too — re-vendor and re-record the sha.
+# A difference in comments only is drift too: copy the files again and record
+# the new version.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-MINE=proto/cgf.proto
-SRC=${PC_PROTO_SRC:-../panopticode/proto/cgf.proto}
+SRC=${PC_PROTO_SRC:-../panopticode/proto}
+VERSION=$(cat proto/PROTO_VERSION)
+STATUS=0
 
-if [ ! -f "$SRC" ]; then
-  echo "check-proto: no canonical proto at $SRC — skipping (vendored copy is $(cat proto/PROTO_VERSION))"
-  exit 0
-fi
-
-if diff -u "$MINE" "$SRC"; then
-  echo "check-proto: OK — $MINE matches $SRC (vendored at $(cat proto/PROTO_VERSION))"
-else
-  echo "check-proto: DRIFT — $MINE differs from $SRC" >&2
-  echo "  update the copy and write the new short sha into proto/PROTO_VERSION" >&2
-  echo "  (a comment-only diff means the canonical file has not been re-vendored yet)" >&2
-  exit 1
-fi
+for NAME in cgf.proto flowir.proto; do
+  if [ ! -f "$SRC/$NAME" ]; then
+    echo "check-proto: no canonical proto at $SRC/$NAME — skipping (vendored copy is $VERSION)"
+  elif diff -u "proto/$NAME" "$SRC/$NAME"; then
+    echo "check-proto: OK — proto/$NAME matches $SRC/$NAME (vendored at $VERSION)"
+  else
+    echo "check-proto: DRIFT — proto/$NAME differs from $SRC/$NAME" >&2
+    echo "  update the copy and write the new version into proto/PROTO_VERSION" >&2
+    echo "  (a difference in comments only also counts)" >&2
+    STATUS=1
+  fi
+done
+exit $STATUS

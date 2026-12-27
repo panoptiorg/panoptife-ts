@@ -1,4 +1,4 @@
-// JSX (coverage wave 1 §3.1): attribute and child expressions are walked, a
+// JSX: attribute and child expressions are walked, a
 // component element is a STATIC call with the props object as arg 0, and the
 // sink-bearing attributes of host elements are synthetic `jsx:` facts.
 import * as fs from 'node:fs';
@@ -394,7 +394,7 @@ describe('reactMajor', () => {
 });
 
 // ---------------------------------------------------------------------------
-// hooks (coverage wave 1 §3.2) — adapters/react.toml
+// hooks — adapters/react.toml
 // ---------------------------------------------------------------------------
 
 const HOOKS = {
@@ -519,7 +519,7 @@ export function Six() {
 });
 
 // ---------------------------------------------------------------------------
-// fixtures/reactapp — the §5 acceptance shapes, frontend half
+// fixtures/reactapp — the flows the fixture is there to show, as facts
 // ---------------------------------------------------------------------------
 
 describe('fixtures/reactapp', () => {
@@ -583,5 +583,15 @@ describe('fixtures/reactapp', () => {
     });
     const all = off.functions.flatMap((f) => names(f));
     expect(all.filter((n) => /^(jsx:|http:|assign:)|Results|Highlight/.test(n))).toEqual([]);
+  });
+});
+
+describe('imports with the ending of the built file', () => {
+  it('`./card.js` is `card.tsx` when no `card.ts` is there', () => {
+    const r = extract({
+      'src/card.tsx': 'export function card(text: string) { return text; }\n',
+      'src/main.ts': "import { card } from './card.js';\nexport function run(text: string) { return card(text); }\n",
+    });
+    expect(names(fn(r, 'src/main.ts:run'))).toEqual(['src/card.tsx:card']);
   });
 });

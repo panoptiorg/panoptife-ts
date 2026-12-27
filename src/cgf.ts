@@ -46,7 +46,7 @@ export interface CgfCodec {
   /** true when the loaded cgf.proto declares GraphqlField.args. */
   hasGraphqlArgs: boolean;
   /** true when the loaded cgf.proto declares CgfPackage.http_routes and
-   *  CallSite.http_call (coverage wave 1); without them neither is emitted */
+   *  CallSite.http_call; without them neither is emitted */
   hasHttp: boolean;
   protoPath: string;
 }
@@ -58,7 +58,7 @@ export interface CgfCodec {
  *      module, so it works from `src/` (tests) and from `dist/` alike;
  *   3. a walk up from the module, for a checkout nested in a larger tree.
  */
-export function findProto(start?: string): string {
+function findProto(start?: string): string {
   const env = process.env.PC_CGF_PROTO;
   if (env && fs.existsSync(env)) return env;
   const here = path.dirname(fileURLToPath(import.meta.url));

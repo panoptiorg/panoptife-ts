@@ -85,10 +85,8 @@ export class FlowBuilder {
    */
   build(): LocalFlow {
     const edges = new Set<string>();
-    const seen = new Uint8Array(this.nextVal);
     let stamp = 0;
     const mark = new Int32Array(this.nextVal);
-    void seen;
     for (const [v0, srcs] of [...this.srcVerts.entries()].sort((a, b) => a[0] - b[0])) {
       stamp++;
       const work = [v0];

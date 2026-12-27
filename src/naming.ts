@@ -75,7 +75,7 @@ export const CTOR_TYPES = new Set([
 ]);
 
 /** property WRITES that are sinks — they become `assign:<prop>` call sites. */
-export const ASSIGN_SINK_PROPS = new Set([
+const ASSIGN_SINK_PROPS = new Set([
   'innerHTML',
   'outerHTML',
   'srcdoc',
@@ -87,7 +87,7 @@ export const ASSIGN_SINK_PROPS = new Set([
 ]);
 
 /**
- * coverage wave 1 §3.1 — intrinsic-element attributes that are sinks, as
+ * Intrinsic-element attributes that are sinks, as
  * synthetic `jsx:` call sites (the `svelte:` template facts' React twin).
  * react-dom 19 rewrites a `javascript:` URL in these to a throwing URL
  * (`sanitizeURL`: `href`, `src`, `action`, `formAction`, `xlinkHref`, and `data`
@@ -97,7 +97,7 @@ export const ASSIGN_SINK_PROPS = new Set([
  * `jsx:attr-unsanitized:<name>` when it is older or unknown. `srcDoc` and
  * `dangerouslySetInnerHTML` are never sanitised.
  */
-export const JSX_URL_ATTRS = new Set(['href', 'src', 'action', 'formAction', 'xlinkHref']);
+const JSX_URL_ATTRS = new Set(['href', 'src', 'action', 'formAction', 'xlinkHref']);
 
 /** the `jsx:` fact an attribute of an intrinsic `<tag>` is, or null */
 export function jsxFactName(tag: string, attr: string, reactSanitizesUrls: boolean): string | null {
@@ -156,7 +156,7 @@ export const ROUTE_SOURCE_CALLS: Record<string, string> = table({
 });
 
 /** property READS that are untrusted-input surfaces — `read:<path>` call sites. */
-export const SOURCE_READS: Array<{ suffix: string; fqn: string }> = [
+const SOURCE_READS: Array<{ suffix: string; fqn: string }> = [
   { suffix: '.searchParams', fqn: 'read:URL.searchParams' },
   { suffix: '$page.url', fqn: 'read:$page.url' },
   { suffix: 'page.url', fqn: 'read:$page.url' },

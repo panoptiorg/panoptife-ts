@@ -10,5 +10,10 @@ if (!existsSync(entry)) {
   process.stderr.write(`pc-fe-ts: ${entry} missing — run \`npm ci && npm run build\` in ${join(here, '..')}\n`);
   process.exit(1);
 }
+// `pc-fe-ts … | head` closes the output early: that is no error
+process.stdout.on('error', (e) => {
+  if (e.code === 'EPIPE') process.exit(0);
+  throw e;
+});
 const { main } = await import(pathToFileURL(entry).href);
 process.exitCode = main(process.argv.slice(2));

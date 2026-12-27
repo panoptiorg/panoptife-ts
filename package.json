@@ -1,8 +1,17 @@
 {
   "name": "@panoptiorg/panoptife-ts",
   "version": "0.5.0",
-  "description": "TypeScript/Svelte frontend for Panopticode: emits CGF (Code Graph Facts) from a SvelteKit-shaped repo",
+  "description": "TypeScript, JavaScript, Svelte and React frontend for Panopticode: writes facts about the data flow of a project",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/panoptiorg/panoptife-ts.git"
+  },
+  "homepage": "https://panopti.org",
+  "bugs": "https://github.com/panoptiorg/panoptife-ts/issues",
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "bin": {
     "pc-fe-ts": "bin/pc-fe-ts"
@@ -11,6 +20,7 @@
     "bin/",
     "dist/",
     "adapters/",
+    "models/",
     "proto/",
     "docs/",
     "README.md",
@@ -23,16 +33,17 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "check-proto": "./scripts/check-proto.sh",
-    "extract-fixture": "./scripts/extract-fixture.sh"
+    "extract-fixture": "./scripts/extract-fixture.sh",
+    "prepack": "npm run build"
   },
   "dependencies": {
+    "@types/node": "^22.7.0",
     "graphql": "^16.9.0",
     "protobufjs": "^7.4.0",
     "svelte": "^5.0.0",
     "typescript": "^5.6.0"
   },
   "devDependencies": {
-    "@types/node": "^22.7.0",
     "vitest": "^2.1.0"
   }
 }

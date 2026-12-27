@@ -1,4 +1,7 @@
-# How `pc-fe-ts` works
+# How `pc-fe-ts build` works
+
+This page is about CGF, the input of `panopticode taint`. The input of
+`panopticode scan` has [a page of its own](facts.md).
 
 `pc-fe-ts build` turns one repository into a set of CGF packages in six steps:
 load the repository, lower Svelte files to TypeScript, build a TypeScript
@@ -19,13 +22,17 @@ and `.svelte` files in sorted order and skips `node_modules`, `dist`, `build`,
 and `*.spec.*` files, `__tests__/`, `__mocks__/` and a top-level `tests/`.
 (`--no-jsx` drops `.jsx` and `.cjs`.)
 
-Import aliases come from three places; the first declaration of a prefix wins:
+Import aliases come from four places; the first declaration of a prefix wins:
 
-1. `kit.alias` in `svelte.config.{js,ts,mjs}`, read as string literals (the
-   config is never executed);
+1. `alias` in `svelte.config` and in `vite.config`, as an object or as a list of
+   `{ find, replacement }`. The frontend does not run these files. The object can
+   be a constant of the file, or of a file that it imports with a relative path.
+   A target can be a text, `path.resolve(__dirname, 'src/lib')`, or
+   `fileURLToPath(new URL('./src/lib', import.meta.url))`;
 2. `compilerOptions.paths` in `tsconfig.json`, following relative `extends`
    up to five levels, including `.svelte-kit/tsconfig.json`;
-3. the defaults `$lib` to `src/lib` and `$app` (always outside the repository).
+3. the defaults `$lib` to `src/lib` and `$app` (always outside the repository);
+4. `imports` in `package.json`, for names that start with `#`.
 
 `commit_sha` is `git rev-parse HEAD` of the repository, or empty.
 
@@ -316,7 +323,7 @@ selection IS a resolver call:
 An argument-less root field has no argument ports, so nothing new flows INTO
 the call. Its result port still feeds the `$op` return, though: a resolver
 whose return value carries a server-side source now reaches frontend sinks
-through a field the extractor used to skip — new chains are possible in the
+through such a field — chains are possible in the
 result direction (server data out), not in the argument direction. The engine
 composes the GraphQL contract the same way either way (`Source` passes through
 to the client's result slot).
@@ -385,8 +392,8 @@ Inside a function, flow is a name-based value graph: an assignment, a member
 read, an object or array literal, `await`, `?.` and spread all carry taint, and
 any part of a tainted object taints the whole (no field sensitivity). The graph
 is flow-insensitive within one function. Every statement is walked, including
-the bodies of `try`, `catch` and `finally` (`--no-try-blocks` restores the
-earlier walk, which skipped `try` and `finally`). It is projected onto CGF vertices of
+the bodies of `try`, `catch` and `finally` (`--no-try-blocks` skips
+`try` and `finally`). It is projected onto CGF vertices of
 four kinds: `IN_PARAM`, `CALL_ARG_PORT`, `CALL_RESULT_PORT`, `OUT_RETURN`. An
 edge is emitted from each source vertex to every sink vertex reachable from it;
 calls are barriers, so values reach a callee only through its argument ports.
@@ -431,55 +438,4 @@ over the same commit produce identical bytes.
 
 ## Known gaps
 
-What the extraction misses or over-approximates. The engine has limits of its
-own; see its [limitations](https://github.com/panoptiorg/panopticode/blob/main/docs/limitations.md).
-
-- Only GraphQL fields that take arguments are joined. An argument-free field
-  (`me { id }`) produces no call site, so nothing links it to the server.
-- The join needs the repository's `schema.graphql` snapshot to use the same
-  type names as the server. A stale snapshot loses the link without an error:
-  a renamed type gives a key the server never computes, and a nested field
-  missing from the snapshot is skipped with a `graphql-warn` that shows only in
-  the `warnings=` count and in `--json-stats`. With no schema, only root fields
-  are joined.
-- React: the props object is one value, so one tainted prop taints every prop
-  a component reads. A setter passed down as a prop (`<Input onChange={setQ}/>`)
-  or as a callback (`.then(setUser)`) is not followed (the same gap as
-  `onChange?.(v)` below). Context (`createContext`/`useContext`) and stores
-  (Redux, Zustand) are not modelled, so taint does not cross them. Class
-  components are not resolved (`<Legacy/>` stays an opaque call), nor are a
-  wrapper of a wrapper (`memo(forwardRef(…))`) and a component declared inside
-  another one. `lazy(() => import('./X'))` also leaves a call into `X` in the
-  file's top-level code. React Router and other client-side route tables are
-  not endpoints.
-- Next.js: `layout.*`, `generateMetadata`, `getServerSideProps`,
-  `middleware.ts`/`proxy.ts` and an inline action
-  (`action={async () => { 'use server'; … }}`) are not modelled. A verb
-  exported as a wrapper call (`export const GET = withAuth(handler)`) gets no
-  route, and a renamed export of a `'use server'` module is no action. An
-  optional catch-all (`[[...slug]]`) gives one route, `{*}`.
-- HTTP clients: only `fetch`, axios, ky and ofetch are recognised (not
-  superagent, SWR keys or RTK Query endpoints), a URL built by a helper in
-  another file is `{}`, and a SvelteKit `load({ fetch })` parameter is not the
-  global `fetch`.
-- Flow inside a function is flow-insensitive and not field-sensitive: taint on
-  any part of an object taints all of it, and a variable anywhere in a nested
-  GraphQL input object taints the whole argument
-  ([flow extraction](#flow-extraction)).
-- A callback reached through a function parameter (`onChange?.(v)`) is not
-  resolved; the call stays opaque.
-- `import(expr)` with a computed specifier stays opaque (`<dynamic>`).
-- Without the target's `node_modules`, calls that need a library's types to
-  resolve, such as calls through a generic factory, stay unresolved, and type
-  anchors see only aliases declared in the repository
-  ([call resolution](#the-typescript-program-and-call-resolution)).
-- Only methods and constructors with a body in a named top-level class
-  declaration become functions. Arrow-function properties, accessors and other property
-  initialisers produce no code, and calls to them stay opaque.
-- A `kit.alias` entry whose value is not a string literal is not seen; imports
-  through it stay opaque unless `tsconfig.json` declares the same alias.
-- In components, props passed to children, `{#each}` bindings and slots are not
-  modelled, `bind:` is lowered only for a dotted path, and a file that fails to
-  parse contributes no code ([Svelte lowering](#svelte-lowering)).
-- A universal `load` in `+page.ts` or `+layout.ts` is not an endpoint, so its
-  parameter is not marked untrusted ([endpoints](#endpoints-and-routes)).
+See [Limits](limits.md): what the extraction misses or over-approximates.

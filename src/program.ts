@@ -26,7 +26,7 @@ import { resolveImport, type RepoInfo } from './repo.js';
 import type { SvelteMap } from './svelte.js';
 
 /** virtual name suffix for a lowered .svelte unit */
-export const SVELTE_SUFFIX = '.__pc.ts';
+const SVELTE_SUFFIX = '.__pc.ts';
 
 export interface SourceUnit {
   /** repo-relative path of the real file */
@@ -39,7 +39,7 @@ export interface SourceUnit {
   map?: SvelteMap;
 }
 
-export interface RepoProgram {
+interface RepoProgram {
   program: ts.Program;
   checker: ts.TypeChecker;
   /** rel -> the program's SourceFile */
