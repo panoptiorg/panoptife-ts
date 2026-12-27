@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.0](https://github.com/panoptiorg/panoptife-ts/compare/v0.5.0...v1.0.0) (2026-12-27)
+
+
+### Features
+
+* connect the pages of SvelteKit, Next.js and React Router with the functions that load their data ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+* print the facts of a folder with `pc-fe-ts flowir-dump` ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+* read small packages without rules like code of the project ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+* treat the handlers of Express, Fastify, Koa, NestJS, Hapi and other servers as starts ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+* write Flow IR for `panopticode scan` ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+* write the address of HTTP requests, GraphQL fields and Kafka topics ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+
+
+### Bug Fixes
+
+* find `x.tsx`, `x.mts` and `x.cts` for an import of `./x.js` ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+* know the import names that `vite.config` and files next to it set ([958a3db](https://github.com/panoptiorg/panoptife-ts/commit/958a3db2697a358cb940c79b3baf8fde4abc43d9))
+
 ## [0.5.0](https://github.com/panoptiorg/panoptife-ts/compare/v0.4.0...v0.5.0) (2026-11-06)
 
 
