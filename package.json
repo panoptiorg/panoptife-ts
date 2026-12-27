@@ -1,6 +1,6 @@
 {
   "name": "@panoptiorg/panoptife-ts",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "TypeScript, JavaScript, Svelte and React frontend for Panopticode: writes facts about the data flow of a project",
   "license": "Apache-2.0",
   "repository": {
