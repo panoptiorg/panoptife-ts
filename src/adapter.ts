@@ -13,14 +13,14 @@ import { fileURLToPath } from 'node:url';
 import { UserError } from './errors.js';
 import { num, parseToml, str, strs, type TomlTable } from './toml.js';
 
-export const ADAPTERS_DIR = path.resolve(
+const ADAPTERS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
   'adapters',
 );
 
 /** How a document becomes a `$op` function. */
-export interface OperationRule {
+interface OperationRule {
   /** tagged-template tags that carry a document (`gql`, `graphql`) */
   tags: string[];
   /** …and tag PATH suffixes, so `Apollo.gql` / `x.gql` count */
@@ -61,7 +61,7 @@ export interface HandlerRule {
 }
 
 /** A call that invokes an operation directly, with the document in hand. */
-export interface InvokeRule {
+interface InvokeRule {
   /** trailing callee name (`request`, `useQuery`, `mutate`) */
   callee: string;
   /** the document is this argument … */
@@ -82,7 +82,7 @@ export interface InvokeRule {
  * the state and writes `f`'s result. Name-based and same-function, which the
  * flow-insensitive model makes exact for the local case.
  */
-export interface StateHook {
+interface StateHook {
   name: string;
   /** tuple index of the state variable */
   state: number;
@@ -90,7 +90,7 @@ export interface StateHook {
   setter: number;
 }
 
-export interface Adapter {
+interface Adapter {
   name: string;
   detect: string[];
   operations: OperationRule[];
@@ -166,10 +166,6 @@ export class AdapterSet {
     for (const h of a.identityHofs) this.identityHofs.add(h);
     for (const h of a.stateHooks) this.stateHooks.set(h.name, h);
     for (const h of a.thunkHofs) this.thunkHofs.set(h.name, h.fnArg);
-  }
-
-  get empty(): boolean {
-    return this.names.length === 0;
   }
 
   /** the `<path>` an op file registers itself under, or null */
@@ -307,7 +303,7 @@ function adapterFile(dir: string, name: string): string {
 }
 
 /** `--adapter` values naming a file rather than a shipped adapter. */
-export function isAdapterPath(spec: string): boolean {
+function isAdapterPath(spec: string): boolean {
   return spec.endsWith('.toml') || spec.includes('/') || spec.includes(path.sep);
 }
 
@@ -384,7 +380,7 @@ export function autoDetect(repoDir: string, dir = ADAPTERS_DIR): string[] {
   return hits;
 }
 
-export interface AdapterOpts {
+interface AdapterOpts {
   repoDir: string;
   /** explicit `--adapter` names or `.toml` paths; overrides auto-detect */
   adapters?: string[];

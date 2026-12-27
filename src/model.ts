@@ -12,7 +12,6 @@ export interface FlowVertex {
   kind: number;
   index?: number;
   callsiteId?: number;
-  type?: string;
   span?: Span;
 }
 
@@ -38,7 +37,7 @@ export interface CallSite {
   httpCall?: HttpCall;
 }
 
-export interface HttpCall {
+interface HttpCall {
   /** upper case; "" = unknown */
   method: string;
   /** canonical template; leading `{}` segments = an unresolved base URL */
@@ -51,14 +50,13 @@ export interface LocalFlow {
   callsites: CallSite[];
 }
 
-export interface Param {
+interface Param {
   name: string;
   type: string;
 }
 
-export interface Signature {
+interface Signature {
   params: Param[];
-  hasReceiver?: boolean;
   returns: { type: string }[];
 }
 
@@ -66,8 +64,6 @@ export interface Fn {
   id: { iid: Uint8Array; bid: Uint8Array };
   fqn: string;
   package: string;
-  origin?: number;
-  generated?: boolean;
   hasBody: boolean;
   span: Span;
   signature: Signature;

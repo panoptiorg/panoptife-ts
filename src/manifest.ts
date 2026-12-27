@@ -13,7 +13,7 @@ import { UserError } from './errors.js';
 import { hex } from './hash.js';
 import type { Fn } from './model.js';
 
-export interface ChangedFn {
+interface ChangedFn {
   iid: string;
   bid: string;
   fqn: string;
@@ -21,7 +21,7 @@ export interface ChangedFn {
   file: string;
 }
 
-export interface Manifest {
+interface Manifest {
   mode: string;
   base: string;
   head: string;
@@ -29,7 +29,7 @@ export interface Manifest {
   changed_fns: ChangedFn[];
 }
 
-export const manifestName = 'manifest.json';
+const manifestName = 'manifest.json';
 
 /** `git -C <repoDir> diff --name-only --relative <base> <head>`; `--relative`
  *  handles repoDir being a subdir of the git toplevel (a monorepo checkout). */
@@ -55,7 +55,7 @@ export function changedFiles(repoDir: string, base: string, head: string): strin
 /** every emitted function whose span file is one of `files` (the same
  *  file-level rule as the Go frontend). Spans are repo-relative already; a
  *  deleted file has no functions at head, so it appears in changed_files only. */
-export function changedFns(files: string[], fns: readonly Fn[]): ChangedFn[] {
+function changedFns(files: string[], fns: readonly Fn[]): ChangedFn[] {
   const changed = new Set(files);
   const out: ChangedFn[] = [];
   for (const f of fns) {

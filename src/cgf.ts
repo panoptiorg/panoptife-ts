@@ -58,7 +58,7 @@ export interface CgfCodec {
  *      module, so it works from `src/` (tests) and from `dist/` alike;
  *   3. a walk up from the module, for a checkout nested in a larger tree.
  */
-export function findProto(start?: string): string {
+function findProto(start?: string): string {
   const env = process.env.PC_CGF_PROTO;
   if (env && fs.existsSync(env)) return env;
   const here = path.dirname(fileURLToPath(import.meta.url));

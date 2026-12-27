@@ -2,24 +2,30 @@
 
 # panoptife-ts
 
-**The TypeScript, Svelte and React frontend for [Panopticode][core]: turns a SvelteKit, React or Next.js app into code graph facts.**
+**The TypeScript, JavaScript, Svelte and React frontend for [Panopticode][core]: turns a Node.js service or a web app into facts about its data flow.**
 
 [![CI](https://github.com/panoptiorg/panoptife-ts/actions/workflows/ci.yml/badge.svg)](https://github.com/panoptiorg/panoptife-ts/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-`pc-fe-ts` reads a SvelteKit, React (including Next.js) or plain TypeScript
-repository and writes CGF, the input of the [panopticode][core] taint engine.
-It covers the browser side of a system and the routes a Node meta-framework
-serves: where untrusted input enters the app, how it moves through the app's
-own code, and which GraphQL fields and HTTP routes it is sent to. Each GraphQL
-call is named after its schema field and each HTTP call after its method and
-path, and the [Go frontend][go] names the matching resolver or route the same
-way, so the engine can follow a value from a page into a Go backend. Vue and
-Angular templates are not read. See [Limits](docs/limits.md).
+`pc-fe-ts` reads the code of a project and says where data from outside enters it,
+how the data moves through its functions, and where it goes: a database, a page,
+another service. It knows servers such as Express, Fastify and NestJS, apps of
+SvelteKit, Next.js and React Router, and pages in Svelte and JSX. The
+[panopticode][core] engine finds the routes in these facts and joins the project
+with your other services, also with those in [Go][go]. Vue and Angular templates
+are not read.
 
-Use these facts with `panopticode taint`: the other analysis, `panopticode scan`,
-is for Go services only. Use `pc-fe-ts` 1.0.0 with engine 1.0.0. `taint` of 1.0.0
-also reads the CGF that older frontends wrote.
+You need not start `pc-fe-ts` yourself. When it is installed,
+`panopticode scan <folder>` uses it for each TypeScript or JavaScript project.
+It has two commands that write facts:
+
+| command | writes | for |
+|---|---|---|
+| [`pc-fe-ts facts`](docs/facts.md) | Flow IR | `panopticode scan` |
+| [`pc-fe-ts build`](docs/cli.md#build) | CGF | `panopticode taint`, the older analysis |
+
+Use `pc-fe-ts` 1.0.0 with engine 1.0.0. `taint` of 1.0.0 also reads the CGF that
+older frontends wrote.
 
 **Overview, diagrams and live examples: [panopti.org](https://panopti.org)**
 
@@ -82,11 +88,12 @@ findings stay inside the app.
 
 | | |
 |---|---|
-| [CLI](docs/cli.md) | every flag, schema discovery, adapter selection, exit codes |
-| [Merge-request mode](docs/cli.md#merge-request-mode) | `--mode mr --base <sha> --head <sha>` writes `manifest.json` naming what an MR touches |
-| [Limits](docs/limits.md) | what the frontend does not see, and where it reports too much |
-| [How it works](docs/how-it-works.md) | Svelte lowering, JSX and React, call resolution, endpoints and routes, the GraphQL join, HTTP client calls, known gaps |
-| [Adapters](adapters/README.md) | the shipped adapters, and how to write one for your GraphQL client |
+| [Facts for `scan`](docs/facts.md) | what `facts` reads, which packages it reads, where data comes in, requests, pages, limits |
+| [CLI](docs/cli.md) | the commands and their flags, exit codes |
+| [How `build` works](docs/how-it-works.md) | Svelte lowering, JSX and React, call resolution, endpoints and routes, the GraphQL join, HTTP client calls, known gaps |
+| [Limits of `build`](docs/limits.md) | what it does not see, and where it reports too much |
+| [Merge-request mode of `build`](docs/cli.md#merge-request-mode) | `--mode mr --base <sha> --head <sha>` writes `manifest.json` naming what an MR touches |
+| [Adapters](adapters/README.md) | the shipped adapters for `build`, and how to write one for your GraphQL client |
 | [fixtures/webapp](https://github.com/panoptiorg/panoptife-ts/tree/main/fixtures/webapp) | the example app used above |
 | [fixtures/reactapp](https://github.com/panoptiorg/panoptife-ts/tree/main/fixtures/reactapp), [fixtures/nextapp](https://github.com/panoptiorg/panoptife-ts/tree/main/fixtures/nextapp) | a React single-page app and a Next.js app |
 

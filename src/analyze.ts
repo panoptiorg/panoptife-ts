@@ -25,7 +25,7 @@ import {
   writeManifest,
 } from './manifest.js';
 import type { CallSite, CgfPackage, Endpoint, Fn, HttpRoute, Span } from './model.js';
-import { listAdapters, loadAdapters, repoDeps, AdapterSet, type HandlerRule, type InvokeRule } from './adapter.js';
+import { listAdapters, loadAdapters, repoDeps, AdapterSet, type HandlerRule } from './adapter.js';
 import {
   assignSinkName,
   CTOR_TYPES,
@@ -164,7 +164,7 @@ export interface Stats {
   mrChangedFns?: number;
 }
 
-export interface BuildOpts {
+interface BuildOpts {
   repoDir: string;
   repoId?: string;
   outDir: string;
@@ -1255,7 +1255,6 @@ interface Resolved {
   arg0IsReceiver: boolean;
   /** extra arg values prepended (the receiver) */
   receiver?: ts.Expression;
-  argNames?: string[];
   /** synthetic zero-arg source call site: ignore the real arguments */
   dropArgs?: boolean;
   /** resolution came from the type checker, not the import table */
@@ -3818,7 +3817,7 @@ export function reactMajor(repoDir: string): number | null {
   return majors.length ? Math.min(...majors) : null;
 }
 
-export function sanitize(s: string): string {
+function sanitize(s: string): string {
   return s.replace(/[/\\:]/g, '_');
 }
 

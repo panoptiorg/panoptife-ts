@@ -1,4 +1,7 @@
-# How `pc-fe-ts` works
+# How `pc-fe-ts build` works
+
+This page is about CGF, the input of `panopticode taint`. The input of
+`panopticode scan` has [a page of its own](facts.md).
 
 `pc-fe-ts build` turns one repository into a set of CGF packages in six steps:
 load the repository, lower Svelte files to TypeScript, build a TypeScript
@@ -19,13 +22,17 @@ and `.svelte` files in sorted order and skips `node_modules`, `dist`, `build`,
 and `*.spec.*` files, `__tests__/`, `__mocks__/` and a top-level `tests/`.
 (`--no-jsx` drops `.jsx` and `.cjs`.)
 
-Import aliases come from three places; the first declaration of a prefix wins:
+Import aliases come from four places; the first declaration of a prefix wins:
 
-1. `kit.alias` in `svelte.config.{js,ts,mjs}`, read as string literals (the
-   config is never executed);
+1. `alias` in `svelte.config` and in `vite.config`, as an object or as a list of
+   `{ find, replacement }`. The frontend does not run these files. The object can
+   be a constant of the file, or of a file that it imports with a relative path.
+   A target can be a text, `path.resolve(__dirname, 'src/lib')`, or
+   `fileURLToPath(new URL('./src/lib', import.meta.url))`;
 2. `compilerOptions.paths` in `tsconfig.json`, following relative `extends`
    up to five levels, including `.svelte-kit/tsconfig.json`;
-3. the defaults `$lib` to `src/lib` and `$app` (always outside the repository).
+3. the defaults `$lib` to `src/lib` and `$app` (always outside the repository);
+4. `imports` in `package.json`, for names that start with `#`.
 
 `commit_sha` is `git rev-parse HEAD` of the repository, or empty.
 

@@ -29,21 +29,33 @@ const SKIP_DIR = new Set([
   '.vercel',
 ]);
 
-export interface RepoInfo {
+/** `$services` stands for the folder `src/services`. */
+interface Alias {
+  prefix: string;
+  target: string;
+}
+
+/** The names that an import can use for files of the repository. */
+export interface ImportNames {
+  alias: Alias[];
+  /** package.json `"imports"`: the raw keys (with any `*`) and package-relative
+   *  targets (with any `*`), resolved against the repo dir */
+  pkgImports: Array<{ key: string; target: string }>;
+}
+
+export interface RepoInfo extends ImportNames {
   dir: string;
   repoId: string;
   commitSha: string;
   /** absolute paths, sorted */
   files: string[];
-  /** src root (absolute) — package paths are relative to the repo dir */
-  alias: Array<{ prefix: string; target: string }>;
   schemaPaths: string[];
   /** `.tsx`/`.jsx` (and `index.tsx`/`index.jsx`) are import candidates — the
    *  `--no-jsx` switch */
   jsx: boolean;
 }
 
-export interface LoadOpts {
+interface LoadOpts {
   /** walk `.jsx`/`.cjs`, resolve imports to `.tsx`/`.jsx` */
   jsx?: boolean;
   /** top-level directories walked even when `src/`
@@ -61,7 +73,7 @@ function isTestFile(rel: string): boolean {
 }
 
 /** Deterministic depth-first walk with sorted entries. */
-export function walk(root: string, rel = '', ext: ReadonlySet<string> = SRC_EXT): string[] {
+function walk(root: string, rel = '', ext: ReadonlySet<string> = SRC_EXT): string[] {
   const out: string[] = [];
   const abs = rel ? path.join(root, rel) : root;
   let entries: fs.Dirent[];
@@ -97,38 +109,251 @@ function gitSha(dir: string): string {
   }
 }
 
-/** Pull `kit.alias` string literals out of svelte.config.{js,ts} without running it. */
-function svelteAliases(dir: string): Array<{ prefix: string; target: string }> {
-  const out: Array<{ prefix: string; target: string }> = [];
-  for (const name of ['svelte.config.js', 'svelte.config.ts', 'svelte.config.mjs']) {
-    const p = path.join(dir, name);
-    if (!fs.existsSync(p)) continue;
-    const sf = ts.createSourceFile(p, fs.readFileSync(p, 'utf8'), ts.ScriptTarget.Latest, true);
-    const visit = (n: ts.Node): void => {
-      if (
-        ts.isPropertyAssignment(n) &&
-        (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) &&
-        n.name.text === 'alias' &&
-        ts.isObjectLiteralExpression(n.initializer)
-      ) {
-        for (const pr of n.initializer.properties) {
-          if (!ts.isPropertyAssignment(pr)) continue;
-          const key = ts.isIdentifier(pr.name)
-            ? pr.name.text
-            : ts.isStringLiteral(pr.name)
-              ? pr.name.text
-              : null;
-          if (key && ts.isStringLiteral(pr.initializer)) {
-            out.push({ prefix: key, target: pr.initializer.text.replace(/^\.\//, '') });
-          }
+/** The names that `svelte.config` and `vite.config` give to folders, read
+ *  without running the files. The project's own names come before the names of a
+ *  shared package. */
+function configAliases(dir: string): Alias[] {
+  const own: Alias[] = [];
+  const shared: Alias[] = [];
+  for (const config of ['svelte.config', 'vite.config']) {
+    for (const ending of ['.js', '.ts', '.mjs', '.mts']) {
+      const file = path.join(dir, config + ending);
+      if (!fs.existsSync(file)) continue;
+      const sf = parsed(file);
+      own.push(...aliasEntriesOf(sf, dir));
+      // Many repositories wrap their config in a shared package's factory:
+      // `export default await defineConfig({ kit: { alias: {...} } })` with the
+      // factory imported from a bare package specifier. The factory adds its
+      // own literal aliases (and spreads the user's entries after them), so
+      // they are read from the installed package file the same way.
+      shared.push(...sharedConfigAliases(dir, sf));
+      break;
+    }
+  }
+  return [...own, ...shared];
+}
+
+const parsed = (file: string): ts.SourceFile =>
+  ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+
+/** The entries of every property named `alias`: an object, or a list of
+ *  `{ find, replacement }`. The object, or an object that it spreads, can be a
+ *  constant of the file or of a file that it imports with a relative path. A
+ *  target that is not a constant path is not guessed: the alias stays out.
+ *  `root` is given for files of the project only: a path that a package builds
+ *  from its own folder names nothing in the project. */
+function aliasEntriesOf(sf: ts.SourceFile, root?: string): Alias[] {
+  const aliases: Alias[] = [];
+  const add = (key: string | null, value: ts.Expression, from: ts.SourceFile): void => {
+    const target = key ? folderOf(value, from, root) : null;
+    if (!key || !target) return;
+    // `$shared/*` matches `$shared/x`: the alias is the prefix, the `*` adds nothing
+    aliases.push({ prefix: key.replace(/\/\*$/, ''), target: target.replace(/\/?\*$/, '') });
+  };
+  const entries = (value: ts.Expression, from: ts.SourceFile, depth: number): void => {
+    if (depth > 5) return;
+    const at = constantOf(value, from);
+    if (!at) return;
+    if (ts.isArrayLiteralExpression(at.value)) {
+      for (const item of at.value.elements) {
+        if (!ts.isObjectLiteralExpression(item)) continue;
+        const part = (name: string): ts.Expression | undefined =>
+          item.properties.filter(ts.isPropertyAssignment).find((p) => p.name.getText(at.file) === name)?.initializer;
+        const find = part('find');
+        const replacement = part('replacement');
+        if (find && replacement && ts.isStringLiteralLike(find)) add(find.text, replacement, at.file);
+      }
+    } else if (ts.isObjectLiteralExpression(at.value)) {
+      for (const entry of at.value.properties) {
+        if (ts.isSpreadAssignment(entry)) entries(entry.expression, at.file, depth + 1);
+        if (!ts.isPropertyAssignment(entry)) continue;
+        const named = ts.isIdentifier(entry.name) || ts.isStringLiteralLike(entry.name);
+        add(named ? (entry.name as ts.Identifier | ts.StringLiteral).text : null, entry.initializer, at.file);
+      }
+    }
+  };
+  const visit = (n: ts.Node): void => {
+    if (ts.isPropertyAssignment(n) && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) && n.name.text === 'alias') {
+      entries(n.initializer, sf, 0);
+    } else if (ts.isShorthandPropertyAssignment(n) && n.name.text === 'alias') {
+      entries(n.name, sf, 0);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return aliases;
+}
+
+/** The value of an expression without its type notes; for a name, the value of
+ *  the `const` that it names in its file or in a file imported by a relative path. */
+function constantOf(value: ts.Expression, file: ts.SourceFile, depth = 0): { value: ts.Expression; file: ts.SourceFile } | null {
+  while (ts.isParenthesizedExpression(value) || ts.isAsExpression(value) || ts.isSatisfiesExpression(value)) {
+    value = value.expression;
+  }
+  if (!ts.isIdentifier(value)) return { value, file };
+  if (depth > 5) return null;
+  const name = value.text;
+  for (const st of file.statements) {
+    if (ts.isVariableStatement(st) && st.declarationList.flags & ts.NodeFlags.Const) {
+      for (const d of st.declarationList.declarations) {
+        if (ts.isIdentifier(d.name) && d.name.text === name && d.initializer) {
+          return constantOf(d.initializer, file, depth + 1);
         }
       }
-      ts.forEachChild(n, visit);
-    };
-    visit(sf);
-    break;
+    }
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
+    const spec = st.moduleSpecifier.text;
+    if (!spec.startsWith('.')) continue;
+    const bindings = st.importClause?.namedBindings;
+    const named = bindings && ts.isNamedImports(bindings) ? bindings.elements.find((e) => e.name.text === name) : undefined;
+    const isDefault = st.importClause?.name?.text === name;
+    if (!named && !isDefault) continue;
+    const other = configModule(path.resolve(path.dirname(file.fileName), spec));
+    if (!other) return null;
+    if (named) return constantOf(named.propertyName && ts.isIdentifier(named.propertyName) ? named.propertyName : named.name, other, depth + 1);
+    const made = other.statements.find(ts.isExportAssignment);
+    return made ? constantOf(made.expression, other, depth + 1) : null;
   }
-  return out;
+  return null;
+}
+
+/** The parsed file that a relative import of a configuration file names. */
+function configModule(base: string): ts.SourceFile | null {
+  const stem = base.replace(/\.[cm]?js$/, '');
+  for (const file of [base, ...['.ts', '.js', '.mts', '.mjs', '/index.ts', '/index.js'].map((e) => stem + e)]) {
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) return parsed(file);
+  }
+  return null;
+}
+
+/** The folder or file of the project that a constant path names: a text,
+ *  `path.resolve(__dirname, 'src/lib')`, `path.join(…)`, or
+ *  `fileURLToPath(new URL('./src/lib', import.meta.url))`. */
+function folderOf(value: ts.Expression, file: ts.SourceFile, root: string | undefined): string | null {
+  if (ts.isStringLiteralLike(value)) return value.text.replace(/^\.\//, '') || null;
+  if (!root) return null;
+  const here = path.dirname(file.fileName);
+  const inProject = (full: string): string | null => {
+    const rel = path.relative(root, full).split(path.sep).join('/');
+    return rel === '' || rel.startsWith('..') || path.isAbsolute(rel) ? null : rel;
+  };
+  const inFolder = (e: ts.Expression): boolean =>
+    e.getText(file) === '__dirname' || e.getText(file) === 'import.meta.dirname';
+  const ofUrl = (e: ts.Expression | undefined): string | null => {
+    if (e && ts.isPropertyAccessExpression(e) && e.name.text === 'pathname') e = e.expression;
+    if (!e || !ts.isNewExpression(e) || e.expression.getText(file) !== 'URL') return null;
+    const [to, from] = e.arguments ?? [];
+    if (!to || !from || !ts.isStringLiteralLike(to) || from.getText(file) !== 'import.meta.url') return null;
+    return inProject(path.resolve(here, to.text));
+  };
+  if (!ts.isCallExpression(value)) return ofUrl(value);
+  const called = value.expression.getText(file).split('.').pop();
+  if (called === 'fileURLToPath') return ofUrl(value.arguments[0]);
+  if (called !== 'resolve' && called !== 'join') return null;
+  const [first, ...rest] = value.arguments;
+  if (!first || !rest.every(ts.isStringLiteralLike)) return null;
+  const parts = rest.map((e) => (e as ts.StringLiteralLike).text);
+  if (inFolder(first)) return inProject(path.resolve(here, ...(called === 'join' ? [path.join('.', ...parts)] : parts)));
+  if (called === 'resolve' && ts.isStringLiteralLike(first)) return inProject(path.resolve(root, first.text, ...parts));
+  return null;
+}
+
+/** `export default await defineConfig(...)` where `defineConfig` is imported
+ *  from a bare package specifier: the installed package file is found through
+ *  the package's `exports` (conditions `import`, then `default`; then
+ *  `module`/`main`; a `.d.ts` is not a source of values), parsed with the
+ *  TypeScript parser — never evaluated — and its literal alias entries are
+ *  taken with the same rule. One level only: the file the specifier names,
+ *  not the files it imports. The caller puts these entries after the
+ *  repository's own, so the repository wins for the same key. */
+function sharedConfigAliases(dir: string, sf: ts.SourceFile): Alias[] {
+  const aliases: Alias[] = [];
+  for (const st of sf.statements) {
+    if (!ts.isExportAssignment(st)) continue;
+    let e = st.expression;
+    while (
+      ts.isAwaitExpression(e) ||
+      ts.isParenthesizedExpression(e) ||
+      ts.isNonNullExpression(e) ||
+      ts.isAsExpression(e) ||
+      ts.isSatisfiesExpression(e)
+    ) {
+      e = e.expression;
+    }
+    if (!ts.isCallExpression(e) || !ts.isIdentifier(e.expression)) continue;
+    const factory = e.expression.text;
+    // the import the factory came from
+    let spec: string | null = null;
+    for (const imp of sf.statements) {
+      if (!ts.isImportDeclaration(imp) || !ts.isStringLiteral(imp.moduleSpecifier)) continue;
+      const s = imp.moduleSpecifier.text;
+      if (s.startsWith('.') || s.startsWith('/') || /^[#$~]|^@\//.test(s)) continue;
+      const nb = imp.importClause?.namedBindings;
+      const named =
+        nb && ts.isNamedImports(nb)
+          ? nb.elements.some((el) => el.name.text === factory)
+          : false;
+      if (named || imp.importClause?.name?.text === factory) {
+        spec = s;
+        break;
+      }
+    }
+    if (!spec) continue;
+    // the installed package: <node_modules>/<name>/package.json
+    const parts = spec.split('/');
+    const pkgName = spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
+    const sub = parts.slice(spec.startsWith('@') ? 2 : 1);
+    const pkgRoot = path.join(dir, 'node_modules', pkgName);
+    let pkgJson: Record<string, unknown> | undefined;
+    try {
+      pkgJson = JSON.parse(fs.readFileSync(path.join(pkgRoot, 'package.json'), 'utf8')) as Record<
+        string,
+        unknown
+      >;
+    } catch {
+      pkgJson = undefined;
+    }
+    if (!pkgJson) continue;
+    const rel = packageEntryTarget(pkgJson, sub.length ? `./${sub.join('/')}` : '.');
+    if (!rel || rel.endsWith('.d.ts')) continue; // types are not a source of values
+    const file = path.join(pkgRoot, rel.replace(/^\.\//, ''));
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+    const psf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    aliases.push(...aliasEntriesOf(psf));
+  }
+  return aliases;
+}
+
+/** The file an `exports` subpath names under the `import`/`default`
+ *  conditions, or `module`/`main` when there is no `exports` map. */
+function packageEntryTarget(pkgJson: Record<string, unknown>, sub: string): string | null {
+  const fromConditions = (v: unknown): string | null => {
+    if (typeof v === 'string') return v;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const c of ['import', 'default']) {
+        if (c in (v as Record<string, unknown>)) {
+          const t = fromConditions((v as Record<string, unknown>)[c]);
+          if (t !== null) return t;
+        }
+      }
+    }
+    return null;
+  };
+  const exports = pkgJson['exports'];
+  if (exports && typeof exports === 'object' && !Array.isArray(exports)) {
+    const ex = exports as Record<string, unknown>;
+    if (sub !== '.' && sub in ex) return fromConditions(ex[sub]);
+    if (sub === '.' && typeof exports === 'object' && !Array.isArray(exports) && !('.' in ex)) {
+      // a flat exports object whose keys are conditions, not subpaths
+      return fromConditions(exports);
+    }
+    return '.' in ex ? fromConditions(ex['.']) : null;
+  }
+  for (const k of ['module', 'main']) {
+    const v = pkgJson[k];
+    if (typeof v === 'string') return v;
+  }
+  return null;
 }
 
 /**
@@ -141,8 +366,8 @@ function svelteAliases(dir: string): Array<{ prefix: string; target: string }> {
  * anything outside the repo is dropped. Package `extends` (node_modules) is not
  * followed — those never carry in-repo paths.
  */
-function tsconfigAliases(dir: string): Array<{ prefix: string; target: string }> {
-  const out: Array<{ prefix: string; target: string }> = [];
+function tsconfigAliases(dir: string): Alias[] {
+  const out: Alias[] = [];
   const seen = new Set<string>();
   const visit = (file: string, depth: number): void => {
     if (depth > 5 || seen.has(file) || !fs.existsSync(file)) return;
@@ -175,12 +400,51 @@ function tsconfigAliases(dir: string): Array<{ prefix: string; target: string }>
   return out;
 }
 
+/** The keys of package.json `"imports"` whose target resolves to a condition:
+ *  `#lib/*` → `./src/lib/*`, and a conditions object read STATICALLY as the
+ *  first string of `types`, `import`, `default` (in that order, nested
+ *  objects too). The file is JSON — read, never executed. Targets stay
+ *  package-relative with any `*` kept: the resolver substitutes the matched
+ *  suffix, so `./src/lib/*.ts` resolves `#lib/x` to `src/lib/x.ts`. */
+function packageImports(dir: string): Array<{ key: string; target: string }> {
+  const p = path.join(dir, 'package.json');
+  let pkg: Record<string, unknown>;
+  try {
+    pkg = JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, unknown>;
+  } catch {
+    return [];
+  }
+  const imports = pkg['imports'];
+  if (!imports || typeof imports !== 'object' || Array.isArray(imports)) return [];
+  // first string among these conditions, nested objects included
+  const targetOf = (v: unknown): string | null => {
+    if (typeof v === 'string') return v;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const c of ['types', 'import', 'default']) {
+        if (c in (v as Record<string, unknown>)) {
+          const t = targetOf((v as Record<string, unknown>)[c]);
+          if (t !== null) return t;
+        }
+      }
+    }
+    return null; // a `false`/`null` condition or a non-string leaf: not usable
+  };
+  const out: Array<{ key: string; target: string }> = [];
+  for (const k of Object.keys(imports).sort()) {
+    if (!k.startsWith('#')) continue;
+    const t = targetOf((imports as Record<string, unknown>)[k]);
+    if (t === null || !t.startsWith('./')) continue;
+    out.push({ key: k, target: t.replace(/^\.\//, '') });
+  }
+  return out;
+}
+
 const DEFAULT_ALIAS = [
   { prefix: '$lib', target: 'src/lib' },
   { prefix: '$app', target: '<virtual>' }, // never in-repo; stays opaque
 ];
 
-export function findSchemas(dir: string, explicit: string[]): string[] {
+function findSchemas(dir: string, explicit: string[]): string[] {
   if (explicit.length) return explicit.map((s) => path.resolve(s));
   const out: string[] = [];
   for (const c of ['schema.graphql', 'schema.gql', 'schema.graphqls']) {
@@ -200,6 +464,25 @@ export function findSchemas(dir: string, explicit: string[]): string[] {
   return out;
 }
 
+/** The names that an import can use for files of a folder: aliases of the
+ *  configuration files, and `imports` of package.json. */
+export function importNames(abs: string): ImportNames {
+  const alias: Alias[] = [];
+  const havePrefix = new Set<string>();
+  for (const a of [...configAliases(abs), ...tsconfigAliases(abs), ...DEFAULT_ALIAS]) {
+    if (havePrefix.has(a.prefix)) continue; // first declaration wins, deterministically
+    havePrefix.add(a.prefix);
+    alias.push(a);
+  }
+  // longest prefix first so `$services` beats `$s`
+  alias.sort((a, b) => b.prefix.length - a.prefix.length || (a.prefix < b.prefix ? -1 : 1));
+  // exact `#keys` win over `*` patterns: sort puts the pattern-free keys first
+  const pkgImports = packageImports(abs).sort((a, b) =>
+    (a.key.includes('*') ? 1 : 0) - (b.key.includes('*') ? 1 : 0) || (a.key < b.key ? -1 : 1),
+  );
+  return { alias, pkgImports };
+}
+
 export function loadRepo(
   dir: string,
   repoId: string | undefined,
@@ -208,15 +491,7 @@ export function loadRepo(
 ): RepoInfo {
   const jsx = opts.jsx ?? true;
   const abs = path.resolve(dir);
-  const alias: Array<{ prefix: string; target: string }> = [];
-  const havePrefix = new Set<string>();
-  for (const a of [...svelteAliases(abs), ...tsconfigAliases(abs), ...DEFAULT_ALIAS]) {
-    if (havePrefix.has(a.prefix)) continue; // first declaration wins, deterministically
-    havePrefix.add(a.prefix);
-    alias.push(a);
-  }
-  // longest prefix first so `$services` beats `$s`
-  alias.sort((a, b) => b.prefix.length - a.prefix.length || (a.prefix < b.prefix ? -1 : 1));
+  const { alias, pkgImports } = importNames(abs);
   const roots = fs.existsSync(path.join(abs, 'src')) ? ['src'] : [''];
   if (roots[0] === 'src') {
     for (const r of opts.extraRoots ?? []) {
@@ -232,9 +507,80 @@ export function loadRepo(
     commitSha: gitSha(abs),
     files,
     alias,
+    pkgImports,
     schemaPaths: findSchemas(abs, schemas),
     jsx,
   };
+}
+
+/** The alias or package-import target a specifier's key names (repo-relative,
+ *  any `*` substituted), or null when no key matches. A `<virtual>` target
+ *  comes back as-is: the caller decides what an unresolvable virtual module
+ *  means. */
+export function aliasTargetOf(repo: ImportNames, spec: string): string | null {
+  if (spec.startsWith('.')) return null;
+  for (const a of repo.alias) {
+    if (spec === a.prefix || spec.startsWith(a.prefix + '/')) {
+      return a.target.startsWith('<')
+        ? a.target
+        : path.posix.normalize(a.target + spec.slice(a.prefix.length));
+    }
+  }
+  // package.json `"imports"`: an exact `#key`, or a `#prefix*` pattern
+  // whose `*` takes the rest of the specifier
+  for (const pi of repo.pkgImports) {
+    if (spec === pi.key) return path.posix.normalize(pi.target);
+    if (pi.key.endsWith('*') && spec.startsWith(pi.key.slice(0, -1))) {
+      const suffix = spec.slice(pi.key.length - 1);
+      if (suffix.includes('*')) continue;
+      return path.posix.normalize(
+        pi.target.includes('*') ? pi.target.replace('*', suffix) : pi.target,
+      );
+    }
+  }
+  return null;
+}
+
+/** The candidate files an import specifier names, in resolution order, or
+ *  null when no key matches (or the key names a virtual module). */
+function importCandidates(repo: RepoInfo, fromRel: string, spec: string): string[] | null {
+  let base: string | null;
+  if (spec.startsWith('.')) {
+    base = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), spec));
+  } else {
+    base = aliasTargetOf(repo, spec);
+    if (base !== null && base.startsWith('<')) return null;
+  }
+  if (base === null) return null;
+  const cands: string[] = [];
+  // an explicit `.js`/`.mjs`/`.cjs` ending (after an alias substitution or in
+  // a relative import) probes the TypeScript way: the `.ts`/`.tsx` sibling is
+  // the body the specifier names; a `.d.ts` is types, not a body, so it is
+  // never a candidate. `.svelte` endings are taken as they are.
+  const explicit = /\.([cm]?js)$/.exec(base);
+  if (explicit) {
+    const stem = base.slice(0, -explicit[0].length);
+    const tsExt = explicit[1] === 'mjs' ? '.mts' : explicit[1] === 'cjs' ? '.cts' : '.ts';
+    cands.push(stem + tsExt);
+    if (explicit[1] === 'js' && repo.jsx) cands.push(stem + '.tsx');
+  }
+  cands.push(
+    base,
+    base + '.ts',
+    base + '.js',
+    base + '.svelte',
+    base + '.svelte.ts',
+    base + '/index.ts',
+    base + '/index.js',
+    base + '/index.svelte.ts',
+  );
+  // Appended, never interleaved: a specifier that resolved before resolves to
+  // the same file; only one that used to stay opaque (`./Child` -> Child.tsx)
+  // gains a target.
+  if (repo.jsx) {
+    cands.push(base + '.tsx', base + '.jsx', base + '/index.tsx', base + '/index.jsx');
+  }
+  return cands;
 }
 
 /** Resolve an import specifier to a repo-relative file, or null if external. */
@@ -244,35 +590,8 @@ export function resolveImport(
   spec: string,
   exists: (rel: string) => boolean,
 ): string | null {
-  let base: string | null = null;
-  if (spec.startsWith('.')) {
-    base = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), spec));
-  } else {
-    for (const a of repo.alias) {
-      if (spec === a.prefix || spec.startsWith(a.prefix + '/')) {
-        if (a.target.startsWith('<')) return null;
-        base = path.posix.normalize(a.target + spec.slice(a.prefix.length));
-        break;
-      }
-    }
-  }
-  if (base === null) return null;
-  const cands = [
-    base,
-    base + '.ts',
-    base + '.js',
-    base + '.svelte',
-    base + '.svelte.ts',
-    base + '/index.ts',
-    base + '/index.js',
-    base + '/index.svelte.ts',
-  ];
-  // Appended, never interleaved: a specifier that resolved before resolves to
-  // the same file; only one that used to stay opaque (`./Child` -> Child.tsx)
-  // gains a target.
-  if (repo.jsx) {
-    cands.push(base + '.tsx', base + '.jsx', base + '/index.tsx', base + '/index.jsx');
-  }
+  const cands = importCandidates(repo, fromRel, spec);
+  if (!cands) return null;
   for (const c of cands) if (exists(c)) return c;
   return null;
 }

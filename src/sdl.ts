@@ -6,7 +6,7 @@
 // more than the whole extraction budget.
 import { parse, Kind, type DocumentNode, type TypeNode } from 'graphql';
 
-export interface SdlField {
+interface SdlField {
   /** unwrapped named result type */
   type: string;
   /** SDL arg names in declaration order */

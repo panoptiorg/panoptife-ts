@@ -585,3 +585,13 @@ describe('fixtures/reactapp', () => {
     expect(all.filter((n) => /^(jsx:|http:|assign:)|Results|Highlight/.test(n))).toEqual([]);
   });
 });
+
+describe('imports with the ending of the built file', () => {
+  it('`./card.js` is `card.tsx` when no `card.ts` is there', () => {
+    const r = extract({
+      'src/card.tsx': 'export function card(text: string) { return text; }\n',
+      'src/main.ts': "import { card } from './card.js';\nexport function run(text: string) { return card(text); }\n",
+    });
+    expect(names(fn(r, 'src/main.ts:run'))).toEqual(['src/card.tsx:card']);
+  });
+});

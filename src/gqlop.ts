@@ -8,7 +8,7 @@
 import { Kind, parse, type DocumentNode, type ValueNode, type SelectionSetNode } from 'graphql';
 import type { Sdl } from './sdl.js';
 
-export interface RemoteField {
+interface RemoteField {
   /** "AuthMutations.login" */
   typeField: string;
   /** argument names as written in the operation, in document order */

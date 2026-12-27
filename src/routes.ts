@@ -39,9 +39,9 @@ export interface RouteDecl {
 }
 
 /** how a route file's handlers are found */
-export type RouteHandlers = 'verbs' | 'default';
+type RouteHandlers = 'verbs' | 'default';
 
-export interface RouteFile {
+interface RouteFile {
   framework: string;
   display: string;
   handlers: RouteHandlers;

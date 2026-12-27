@@ -1,7 +1,9 @@
-# Limits of `pc-fe-ts`
+# Limits of `pc-fe-ts build`
 
-This page tells what the frontend does not see, and where it reports more than
-is true. The engine has limits of its own. See its
+This page tells what `build` does not see for `panopticode taint`, and where it
+reports more than is true. Most of these limits do not exist for
+`panopticode scan`: see [facts.md](facts.md#limits). The engine has limits of its
+own. See its
 [limitations](https://github.com/panoptiorg/panopticode/blob/main/docs/limitations.md).
 
 ## What is not read

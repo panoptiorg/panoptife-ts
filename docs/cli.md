@@ -1,6 +1,8 @@
 # `pc-fe-ts` command-line reference
 
 ```text
+pc-fe-ts facts <folder> --out <folder> [--leave-out <regex>] [--rows <file>]
+pc-fe-ts flowir-dump <file or folder>...
 pc-fe-ts build [<repo>] --repo <dir> --out <dir> [--repo-id <id>] [--schema <path>]...
                [--adapter <name or .toml path>]... [--no-adapter <name>]... [--no-adapters]
                [--no-adapter-routes] [--no-library-writeback]
@@ -14,13 +16,24 @@ pc-fe-ts --version
 pc-fe-ts --help
 ```
 
-`build` is the only subcommand. `--version` prints `pc-fe-ts <version>` (read
-from the installed package's `package.json`) and exits 0. `--help` or `-h`
-prints the usage text, including the shipped adapters, and exits 0; running
-`pc-fe-ts` with no arguments prints it and exits 2. Any other argument error
-prints one `error:` line that names the problem (see [Errors](#errors)).
+| command | what it writes |
+|---|---|
+| `facts` | Flow IR for `panopticode scan`, see [facts.md](facts.md) |
+| `flowir-dump` | the facts of `facts` as text, to standard output |
+| [`build`](#build) | CGF for `panopticode taint` |
 
-## Flags
+`--version` prints `pc-fe-ts <version>` (read from the installed package's
+`package.json`) and exits 0. `--help` or `-h` prints the usage text, including
+the shipped adapters, and exits 0; running `pc-fe-ts` with no arguments prints it
+and exits 2. Any other argument error prints one `error:` line that names the
+problem (see [Errors](#errors)).
+
+## build
+
+The rest of this page is about `build`; [Errors](#errors) and
+[Exit codes](#exit-codes) are the same for all commands.
+
+### Flags
 
 | flag | default | meaning |
 |---|---|---|
@@ -55,7 +68,7 @@ Each flag from `--no-jsx` to `--no-instance-names`, and `--no-adapter react`,
 switches off one part of the extraction. Use these flags to find the part that
 causes a difference in the output.
 
-## Schema discovery
+### Schema discovery
 
 Without `--schema`, the tool looks in the repository root for
 `schema.graphql`, `schema.gql` and `schema.graphqls` (all that exist are
@@ -65,7 +78,7 @@ that exist in the repository. With no schema at all, only root-level fields of
 an operation become remote calls, and each skipped deeper field produces a
 `graphql-warn` entry.
 
-## Adapter selection
+### Adapter selection
 
 1. `--no-adapters`: none.
 2. `--adapter <name or path>`: exactly those, plus whatever they `include`.
@@ -81,7 +94,7 @@ repository. Auto-detection only considers the shipped adapters. An unknown
 name or a missing file is a fatal error (exit 1). See
 [../adapters/README.md](../adapters/README.md).
 
-## Output
+### Output
 
 One `<package>.pb` file per repository directory that contains at least one
 function, where the package is the file's repository-relative directory (`root`
@@ -94,7 +107,7 @@ location.
 
 Two runs over the same commit produce byte-identical output.
 
-## Merge-request mode
+### Merge-request mode
 
 `--mode mr` extracts the working tree exactly as `main` mode does, and also
 writes `manifest.json` next to the `.pb` files. The core's loader reads only
@@ -131,7 +144,7 @@ In `mr` mode a line `mr base=<sha> head=<sha> changed_files=<n>
 changed_fns=<n>` precedes the summary line (both always printed, `--quiet`
 only suppresses the progress line).
 
-## Standard error
+### Standard error
 
 A progress line, then a summary line such as:
 
@@ -204,6 +217,6 @@ exception still prints its stack trace.
 
 | code | meaning |
 |---|---|
-| 0 | Success, including a repository whose output is empty because no entry surface was recognised (the second warning above). |
-| 1 | Fatal error: `--repo` missing or not a directory, no source files under it, unknown adapter or adapter file not found, malformed adapter file, a `--schema` file that cannot be read, a `git diff` that fails in `mr` mode (unknown commit, no git repository), or `dist/` not built (one-line hint). `proto/cgf.proto` not found and a message that fails protobuf verification print a stack trace. |
-| 2 | Usage error: unknown flag or subcommand, missing `--repo` or `--out`, a flag without its value, a bad `--resolver`, a bad `--mode`, or `--mode mr` without `--base` or `--head`. |
+| 0 | Success. For `facts`, also when some files have a syntax error. For `build`, also when the output is empty because no entry surface was recognised (the second warning above). |
+| 1 | Fatal error: the folder does not exist, it has no source files, or `dist/` is not built (one-line hint). For `facts`, a `--rows` file that is not readable. For `build`, an unknown adapter or adapter file not found, a malformed adapter file, a `--schema` file that cannot be read, or a `git diff` that fails in `mr` mode (unknown commit, no git repository); `proto/cgf.proto` not found and a message that fails protobuf verification print a stack trace. |
+| 2 | Usage error: unknown flag or command, a missing folder or `--out`, a flag without its value, a `--leave-out` that is no regular expression, a bad `--resolver`, a bad `--mode`, or `--mode mr` without `--base` or `--head`. |
