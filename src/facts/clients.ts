@@ -2,11 +2,12 @@
 // say which argument has the address, the method and the data.
 import ts from 'typescript';
 import { httpContractName } from '../http.js';
+import type { Sdl } from '../sdl.js';
 import { Addresses, readAddress, withBase, type InAddress, type Piece } from './address.js';
 import { bare, type Project } from './project.js';
 import { listOf, type ClientRow, type Rows } from './rows.js';
 import { awaited, Shapes, spotOf, type AnyCall, type Found, type Spot } from './shapes.js';
-import { Operations, type OperationField } from './operations.js';
+import { Operations, type Asked } from './operations.js';
 import { HOLE } from './texts.js';
 import { Topics } from './topics.js';
 
@@ -28,7 +29,7 @@ export interface Request {
   /** the values in the address */
   readonly inAddress: readonly InAddress[];
   /** a GraphQL operation: the fields that it asks for */
-  readonly operation?: { readonly fields: readonly OperationField[]; readonly variables: Found; readonly at?: Spot };
+  readonly operation?: Asked & { readonly variables: Found; readonly at?: Spot };
   /** the place of the address, when an argument has it */
   readonly address?: Spot;
   readonly sent: readonly Sent[];
@@ -54,15 +55,19 @@ export class Clients {
   private readonly rows = new Map<string, ClientRow[]>();
   /** the packages with functions that make a client with a base address */
   private readonly withMakers = new Set<string>();
+  /** a row says at the call that makes a client where the document of its requests is */
+  private readonly hasSends: boolean;
 
   constructor(
     private readonly p: Project,
     rows: Rows,
+    sdl: Sdl,
   ) {
     this.shapes = new Shapes(p);
     this.addresses = new Addresses(p, this.shapes);
-    this.operations = new Operations(p, this.shapes);
+    this.operations = new Operations(p, this.shapes, sdl);
     this.topics = new Topics(p, this.shapes);
+    this.hasSends = rows.client.some((r) => r.sends !== undefined && r.document !== undefined);
     for (const r of rows.client) {
       const all = this.rows.get(r.callee);
       if (all) all.push(r);
@@ -108,7 +113,51 @@ export class Clients {
         answer: row.answer === undefined ? undefined : spotOf(row.answer),
       };
     }
-    return message;
+    return message ?? this.fromHandler(call, before);
+  }
+
+  /** The request that a call of a handler sends, when a row with `sends` has said
+   *  at the call that made the handler where its document is:
+   *
+   *  `const endpoint = maker.create({ document }); const client = endpoint.getHandler();`
+   *  and then `client.call(variables)` or `client(variables)`. The row is at `create`, it says
+   *  `sends = 'Return(0).<object#getHandler()>.<object#call>'` for the first and
+   *  `sends = 'Return(0).<object#getHandler()>'` for the second, `document` at this call, and
+   *  `variables` and `answer` at the call of the handler. */
+  private fromHandler(call: AnyCall, before: number): Request | undefined {
+    if (!this.hasSends) return undefined;
+    const f = bare(call.expression);
+    // the steps from the result of a call to the method that this call runs:
+    // the row is at the one that made the handler. `client(variables)` has no
+    // method: the handler itself is the function that this call runs
+    const steps = ts.isPropertyAccessExpression(f) ? [f.name.text] : [];
+    const calls: AnyCall[] = [];
+    let at: ts.Expression = ts.isPropertyAccessExpression(f) ? f.expression : f;
+    for (let i = 0; i < CHAIN; i++) {
+      const made = this.shapes.origin(at);
+      if (!isCall(made)) break;
+      const g = bare(made.expression);
+      if (!ts.isPropertyAccessExpression(g)) break;
+      calls.push(made);
+      steps.unshift(`${g.name.text}()`);
+      at = g.expression;
+    }
+    for (const [i, made] of calls.entries()) {
+      const callee = this.p.library.callee(made);
+      // `sends` says the steps from the result of the call that it is at
+      const said = steps.slice(calls.length - i).join('.');
+      for (const row of (callee && this.rows.get(callee.name)) ?? []) {
+        if (row.sends === undefined || row.document === undefined) continue;
+        if (spotOf(row.sends)?.names.join('.') !== said) continue;
+        // the object of the method is argument 0, as at the call itself
+        const document = this.found(row.document, made, 1);
+        const at = row.variables === undefined ? undefined : spotOf(row.variables);
+        const variables = at ? this.shapes.at(call, at, before) : 'nothing';
+        const r = typeof document === 'string' ? undefined : this.operation(document, variables, row.answer === undefined ? undefined : spotOf(row.answer), at);
+        if (r) return r;
+      }
+    }
+    return undefined;
   }
 
   /** The request of `save(…)`, when `const [save] = useMutation(DOCUMENT)` made the function. */
@@ -138,9 +187,9 @@ export class Clients {
   }
 
   private operation(document: ts.Expression, variables: Found, answer: Spot | undefined, at?: Spot): Request | undefined {
-    const fields = this.operations.of(document);
-    const [first] = fields;
-    return first && { contract: first.contract, host: '', inAddress: [], sent: [], operation: { fields, variables, at }, answer };
+    const asked = this.operations.of(document);
+    const [first] = asked.fields;
+    return first && { contract: first.contract, host: '', inAddress: [], sent: [], operation: { ...asked, variables, at }, answer };
   }
 
   /** `fetch('/graphql', { method: 'POST', body: JSON.stringify({ query, variables }) })` */

@@ -15,7 +15,7 @@ facts, or when you build a tool on them.
 |---|---|
 | `<folder>` | The project. For a repository with several packages, give its root. |
 | `--out <folder>` | Where the facts go: one `.pb` file for each folder with code. |
-| `--leave-out <regex>` | Files with a path that matches are not read. |
+| `--leave-out <regex>` | Files with a path that matches are not read, and installed packages with a name that matches. The command says which packages these are. |
 | `--rows <file>` | What the rules of the engine say to the frontend, see [Rows](#rows). |
 
 ```sh
@@ -138,11 +138,87 @@ another project.
   example `{ORDERS_URL}`. The engine uses it only to guess the service.
 - **GraphQL:** the frontend reads the document of the call. The facts have the type
   and the name of each root field, for example `Mutation.createUser`, and the
-  variables that each argument uses.
+  variables that each argument uses. A field of a nested type that has arguments,
+  for example `staff { start(input: $payload) { … } }`, is there too, as
+  `StaffMutations.start`: the schema of the repository (`schema.graphql`,
+  or the file that `.graphqlrc.yml` names) says the parent type of each nested
+  field. Without the schema, only the root fields are there: the frontend never
+  guesses the name of a type.
 - **Kafka:** the facts have the topic, for messages that the code sends and for
   functions that get messages.
 - **Own functions:** if a function of the project sends the request and gets the
   method or the path from its caller, the request belongs to the call in the caller.
+
+A client that a chain of calls makes needs rows with `sends`. A row is at the
+call that has the document, and `sends` says which method of its result sends:
+
+```ts
+import { makeGateway } from "@acme/gateway";
+
+// shared/api/core/client.ts
+export const Gateway = makeGateway({ apiBaseUrl: "…" });
+// shared/api/endpoints/agent/start/index.ts
+export const $gateway = Gateway.create({ name: "StaffInvite", document: !browser && gql`…` });
+export const client = $gateway.getHandler("agent/start");
+// in a store
+const response = await client.call({ payload: { email } });
+// or direct
+const response = await client({ payload: { email } });
+```
+
+```toml
+[[client]]
+callee = "@acme/gateway.makeGateway().create"
+sends = "Return(0).<object#getHandler()>.<object#call>"
+document = "Arg(1).<object#document>"
+variables = "Arg(1)"
+
+[[client]]
+callee = "@acme/gateway.makeGateway().create"
+sends = "Return(0).<object#getHandler()>"
+document = "Arg(1).<object#document>"
+variables = "Arg(0)"
+```
+
+The document is at the call of `create`, the variables at the call of the
+handler. The object of a method is argument 0, so both documents are at
+`Arg(1)`; the variables are at `Arg(1)` when the code calls `handler.call(…)`,
+and at `Arg(0)` when the code calls the handler itself, `handler(…)`. The
+frontend follows the handler back to the call that made it, and matches the
+methods in `sends` with the ones the code goes through. A service can call its
+handlers in both ways: the two rows can share one `callee`.
+
+One more row without `sends` says that the operation is there before any call
+sends it: the facts then hold a request with the contract of the document at the
+call of `create` itself. It has no variables and no parts: no data goes there,
+so no route can come from it. An operation without variables, for example a
+query, needs no sending row at all:
+
+```toml
+[[client]]
+callee = "@acme/gateway.makeGateway().create"
+document = "Arg(1).<object#document>"
+```
+
+If a file imports the class itself and calls `Gateway.create({ document })`, the
+call has no object, and the document is at `Arg(0)`. Write one more row for it.
+
+One operation can run several functions of other services. The first one is at the
+call itself. Each further one is one more call at the same place, with no
+arguments and no result: each root field, and each nested field that has arguments
+or gives an object. A list of the calls thus names every function that the
+operation runs.
+
+A handler of another library, or a function of the project with the same name,
+gets nothing: without a row at the call that made it, the frontend follows no
+chain.
+
+A maker that the project wraps, `export const Gateway = setup();` where `setup`
+returns `{ create: (init) => _Gateway.create({ options, ...init }) }`, is not
+covered: the call `Gateway.create(…)` has no name that a row can key on, and the
+document behind `...init` needs the values of the call that the code makes
+outside. Say the row at the call of the library itself, when the wrapper passes
+the document on its own argument.
 
 ## Pages
 

@@ -3,7 +3,7 @@
 // the request. One table for every meta-framework the frontend knows, so the
 // next convention is one row, not another special case in the analyzer.
 //
-//   SvelteKit        src/routes/**/+server.{ts,js}   verb exports    [0]     (event)
+//   SvelteKit        src/**/routes/**/+server.{ts,js} verb exports   [0]     (event)
 //   Next App Router  {src/,}app/**/route.*            verb exports    [0, 1]  (request, ctx)
 //   Next Pages API   {src/,}pages/api/**              default export  [0]     (req)
 //   Next page        {src/,}app/**/page.*             default export  [0]     ({params, searchParams})
@@ -150,11 +150,17 @@ export function routeFileOf(
   return null;
 }
 
-/** SvelteKit: the directory under `src/routes` IS the path; `(group)` is pathless */
+/**
+ * SvelteKit: the directory under the routes folder IS the path; `(group)` is pathless.
+ * The folder is `src/routes`, and `files.routes` of the configuration can name another
+ * one, for example `src/app/routes`. So it is the first `routes` below `src`: the file
+ * names with `+` say already that the project is one of SvelteKit.
+ */
 function svelteRouteOfDir(dir: string): string | null {
   const dirSegs = dir.split('/').filter((s) => s && s !== '.');
-  if (dirSegs[0] !== 'src' || dirSegs[1] !== 'routes') return null;
-  return '/' + dirSegs.slice(2).filter((s) => !/^\(.*\)$/.test(s)).join('/');
+  const root = dirSegs.indexOf('routes');
+  if (dirSegs[0] !== 'src' || root < 0) return null;
+  return '/' + dirSegs.slice(root + 1).filter((s) => !/^\(.*\)$/.test(s)).join('/');
 }
 
 /** the URL a SvelteKit route file is mounted at, or null when it is not one */

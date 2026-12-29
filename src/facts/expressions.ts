@@ -982,7 +982,7 @@ export abstract class Expressions extends Pages {
       if (fn) return this.callOwn(fn, self, values(), at);
       return this.callLibrary(d ? this.p.types.names.of(d as ts.Declaration) : name, self, args, sig, at, first);
     }
-    if (name === 'call' || name === 'apply' || name === 'bind') {
+    if ((name === 'call' || name === 'apply' || name === 'bind') && isOfFunctions(d)) {
       const special = this.callThrough(callee, name, args, at);
       if (special) return special;
     }
@@ -1519,6 +1519,12 @@ function takesList(p: ts.ParameterDeclaration | undefined): boolean {
 }
 
 export { isScalar };
+
+/** `call`, `apply` and `bind` that all functions have, or a name whose type is not known. A function
+ *  can also have its own `call`, for example the client of a library: that one gets data, and no `this`. */
+function isOfFunctions(d: ts.Node | undefined): boolean {
+  return !d || (ts.isInterfaceDeclaration(d.parent) && /^(Callable|Newable)?Function$/.test(d.parent.name.text));
+}
 
 /** `const total = $$derived(…)`: the variable keeps the function. */
 function isDerived(d: ts.Declaration | undefined): boolean {

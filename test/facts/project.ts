@@ -189,10 +189,12 @@ export class Fn {
     };
   }
 
-  /** `1.name in body.name` */
+  /** `1.name in body.name`, `0 in args.input of graphql:Mutation.save` */
   private message(m: MessagePartObj): string {
     const at = [m.result ? 'result' : (m.param ?? 0), ...(m.path ?? []).map((c) => this.part(c))].join('.');
-    return m.place ? `${at} in ${[m.place, ...(m.names ?? [])].map((i) => this.p.strings[i]).join('.')}` : at;
+    const where = m.place ? `${at} in ${[m.place, ...(m.names ?? [])].map((i) => this.p.strings[i]).join('.')}` : at;
+    const contract = m.contract ? ` of ${this.p.strings[m.contract]}` : '';
+    return `${where}${contract}`;
   }
 
   targetIid(target: number): string {

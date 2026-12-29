@@ -444,7 +444,7 @@ const DEFAULT_ALIAS = [
   { prefix: '$app', target: '<virtual>' }, // never in-repo; stays opaque
 ];
 
-function findSchemas(dir: string, explicit: string[]): string[] {
+export function findSchemas(dir: string, explicit: string[]): string[] {
   if (explicit.length) return explicit.map((s) => path.resolve(s));
   const out: string[] = [];
   for (const c of ['schema.graphql', 'schema.gql', 'schema.graphqls']) {

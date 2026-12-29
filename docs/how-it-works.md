@@ -212,7 +212,9 @@ These SvelteKit exports become HTTP endpoints: `load` in `+page.server.ts` and
 `+layout.server.ts`, each member of `actions` in `+page.server.ts`
 (`actions.default`), and `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and
 `OPTIONS` in `+server.ts` (the `.js` forms too). Under `src/routes` each one is a
-route (see below). A server `load` is `GET <route>/__data.json`, the URL the
+route (see below). A project can put this folder deeper (`files.routes` of the
+configuration, for example `src/app/routes`): the first folder `routes` below
+`src` is the one. A server `load` is `GET <route>/__data.json`, the URL the
 page fetches its data from (`/__data.json` for the root route), framework
 `sveltekit-load`, row display `<route>/__data.json <file> load`. A form action
 is `POST <route>`, framework `sveltekit-action`, row display `<route>` for
@@ -259,7 +261,7 @@ The default export is followed through `export default handler`,
 (`export default withAuth(handler)`; among several local functions handed to
 the wrapper, the one with the handler's parameter count wins).
 
-The URL comes from the directory: SvelteKit's under `src/routes`, Next.js's
+The URL comes from the directory: SvelteKit's under the `routes` folder, Next.js's
 under `app`/`pages`. A `(group)` segment and a Next.js `@slot` are dropped; a
 Next.js `_private` folder and an intercepting route (`(.)photo`) are not
 routable; `%5F` is a literal `_`; `index` is dropped from a Pages API file.

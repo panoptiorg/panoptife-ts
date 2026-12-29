@@ -312,6 +312,10 @@ export async function use(q: string) {
     for (const rel of ['src/routes/a/+page.svelte', 'src/routes/a/+page.ts']) {
       expect(svelteKitPath(rel)).toBe('/a');
     }
+    // the configuration can put the routes folder deeper below src
+    expect(svelteKitPath('src/app/routes/(app)/a/routes/+page.svelte')).toBe('/a/routes');
+    expect(svelteKitPath('src/app/pages/a/+page.svelte')).toBeNull();
+    expect(svelteKitPath('lib/routes/a/+page.svelte')).toBeNull();
     // a page +page.server.ts in a dir WITH a page keeps its own URL
     const dirs = svelteKitPageDirs(['src/routes/a/+page.svelte', 'src/routes/a/+page.server.ts']);
     expect(svelteKitPageRoute('src/routes/a/+page.server.ts', 'load', dirs)).toHaveLength(1);

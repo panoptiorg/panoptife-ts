@@ -116,6 +116,9 @@ export class Calls {
       site.dispatch = Dispatch.FUNC_VALUE;
       site.value = open.member;
       site.receiver = undefined;
+      // the object was argument 0: the other arguments move one place to the front
+      const sent = site.remote;
+      if (sent) site.remote = { ...sent, request: sent.request.filter((x) => x.at > 0).map((x) => ({ ...x, at: x.at - 1 })) };
       return 0;
     }
     site.targets = classes.map(({ fn, on }) => ({ fn, name: fn.name, receiver: on.name }));

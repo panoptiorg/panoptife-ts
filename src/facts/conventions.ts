@@ -80,7 +80,7 @@ class RouteFile {
 
   add(): void {
     const name = path.posix.basename(this.rel).replace(/\.[^.]*$/, '');
-    if (this.rel.includes('src/routes/')) this.svelteKit(name);
+    if (name.startsWith('+')) this.svelteKit(name);
     if (/(^|\/)hooks(\.server)?$/.test(this.rel.replace(/\.[^.]*$/, ''))) {
       for (const f of ['handle', 'handleError', 'handleFetch']) this.export(f, undefined, [`${KIT}.HandleInput`]);
     }
