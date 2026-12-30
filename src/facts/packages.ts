@@ -82,7 +82,7 @@ export class Packages {
   private readonly found = new Set<string>();
   private left = LIMIT;
 
-  /** `isKnown`: a rule or a model describes the package. */
+  /** `isKnown`: a rule or a model describes the package, or the user leaves it out. */
   constructor(
     private readonly root: string,
     program: ReadonlyArray<{ rel: string; text: string }>,

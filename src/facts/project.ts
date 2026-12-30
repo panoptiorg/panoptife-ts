@@ -6,6 +6,8 @@ import ts from 'typescript';
 import { isOutput, sourceFiles } from './files.js';
 import { UserError } from '../errors.js';
 import { fnIID, hex } from '../hash.js';
+import { findSchemas } from '../repo.js';
+import { loadSdl, type Sdl } from '../sdl.js';
 import { Fn, NO_TYPE, OBJECT, Variable, type Place } from './ir.js';
 import { createProgram, type Unit } from './program.js';
 import { plainTypeScript } from './components.js';
@@ -119,6 +121,8 @@ export class Project {
   readonly entries: Entries;
   /** what the calls of client libraries send */
   readonly clients: Clients;
+  /** the GraphQL schema of the repository: the parent type of a nested field of an operation */
+  readonly sdl: Sdl;
   /** the functions of the project that send a request for their caller */
   readonly wrappers = new Wrappers(this);
   readonly warnings: string[] = [];
@@ -162,7 +166,14 @@ export class Project {
     }
     for (const f of linkedFiles(this.folder, units)) if (!leaveOut?.test(f.rel) && !isOutput(f.text)) add(f.rel, f.text);
     units.push(...kitRoutes(units), ...nextPages(units));
-    this.packages = new Packages(this.folder, units, (name) => rows.packages.has(name) || hasModel(name));
+    const leftOut = new Set<string>();
+    this.packages = new Packages(this.folder, units, (name) => {
+      if (rows.packages.has(name) || hasModel(name)) return true;
+      const out = leaveOut?.test(name) === true;
+      if (out) leftOut.add(name);
+      return out;
+    });
+    if (leftOut.size > 0) this.warnings.push(`left out the packages ${[...leftOut].sort().join(', ')}`);
     for (const f of this.packages.files) add(f.rel, f.text, true);
     if (units.length > 0) for (const m of modelsFor(units.map((u) => u.text))) units.push({ rel: modelPath(m), text: m.text, model: m });
     if (units.length === 0) {
@@ -173,7 +184,8 @@ export class Project {
     this.missing = missing;
     this.types = new Types(this);
     this.library = new Library(this, rows);
-    this.clients = new Clients(this, rows);
+    this.sdl = loadSdl(findSchemas(this.folder, []).map((p) => fs.readFileSync(p, 'utf8')));
+    this.clients = new Clients(this, rows, this.sdl);
     this.entries = new Entries(this, rows);
     const between = new Set<ts.SourceFile>();
     for (const u of units) {

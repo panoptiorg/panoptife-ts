@@ -149,3 +149,16 @@ test('files that cannot be parsed are left out, and the user reads it', () => {
 test('`leaveOut` leaves out files', () => {
   expect(facts({ 'src/a.ts': 'export function ok() {}', 'gen/b.ts': 'export function no() {}' }, { leaveOut: /^gen\// }).names).toEqual(['src/a.ts:<module>', 'src/a.ts:ok']);
 });
+test('`leaveOut` leaves out installed packages by their name', () => {
+  const files = {
+    'src/a.ts': "import { line } from 'charts';\nimport { ok } from '@acme/result';\nexport const all = [line('a'), ok('a')];\n",
+    [`${at}charts/package.json`]: '{"name": "charts"}',
+    [`${at}charts/index.js`]: plain('line'),
+    [`${at}@acme/result/package.json`]: '{"name": "@acme/result"}',
+    [`${at}@acme/result/index.js`]: plain('ok'),
+  };
+  const read = (leaveOut?: RegExp): string[] => facts(files, { leaveOut }).functions.map((x) => x.file).filter((x) => x.startsWith(at));
+  expect(new Set(read())).toEqual(new Set([`${at}charts/index.js`, `${at}@acme/result/index.js`]));
+  expect(new Set(read(/^charts$/))).toEqual(new Set([`${at}@acme/result/index.js`]));
+  expect(facts(files, { leaveOut: /^charts$/ }).said.join('\n')).toContain('left out the packages charts');
+});

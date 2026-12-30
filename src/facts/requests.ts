@@ -72,14 +72,29 @@ export class RequestCode extends FunctionCode {
   }
 
   protected override done(site: Site, at: ts.Node): Value {
+    let request: Request | undefined;
     if (site.callee && (ts.isCallExpression(at) || ts.isNewExpression(at))) {
       if (FILLED.test(site.callee)) this.notePut(at);
-      const request = this.p.clients.requestOf(site.callee, at, site.receiver ? 1 : 0);
+      request = this.p.clients.requestOf(site.callee, at, site.receiver ? 1 : 0);
       if (request) site.remote = this.remote(request, site, at);
     }
     const result = super.done(site, at);
+    if (request) this.alsoAsks(request, site.at);
     if (ts.isCallExpression(at) && !site.remote && !this.isSeen.has(at)) this.sentThrough(site, at, result);
     return result;
+  }
+
+  /** An operation can run several functions of other services, and a call has one contract. Each
+   *  further contract gets one more call at the same place. It has no arguments and no result:
+   *  the parts of the first call have the data. */
+  private alsoAsks(r: Request, at: Site['at']): void {
+    for (const contract of r.operation?.contracts ?? []) {
+      if (contract === r.contract) continue;
+      const more = new Site(at);
+      more.callee = `<request>:${contract}`;
+      more.remote = { contract, host: '', request: [], response: [] };
+      this.b.add(more);
+    }
   }
 
   /** The functions behind the call send a request, and this call says to which
@@ -90,13 +105,14 @@ export class RequestCode extends FunctionCode {
       const sent = new Site(site.at);
       sent.callee = `<request>:${this.p.wrappers.nameOf(call)}`;
       sent.remote = { contract: r.contract, host: r.host, request: this.partsThrough(r, sent), response: [] };
-      return { sent, fields: r.operation?.fields };
+      return { sent, request: r };
     });
-    for (const { sent: { sent, fields }, answer } of all) {
+    for (const { sent: { sent, request }, answer } of all) {
       this.b.add(sent);
+      this.alsoAsks(request, site.at);
       if (result.isConst || !answer.length) continue;
       sent.result = this.value(NO_TYPE, call);
-      sent.remote!.response.push(...answersOf(answer, fields));
+      sent.remote!.response.push(...answersOf(answer, request.operation?.fields));
       this.b.copy(sent.result, result);
     }
   }
@@ -228,7 +244,7 @@ export class RequestCode extends FunctionCode {
       this.variables(r, request, add);
       const response: MessagePart[] = [];
       const remote = { contract: r.contract, host: '', request, response };
-      if (r.answer) for (const { contract, name } of r.operation.fields) response.push({ at: r.answer.index, path: [...r.answer.names, name].map(stepTo), place: 'data', isObject: true, contract });
+      if (r.answer) for (const { contract, name } of r.operation.fields) response.push({ at: r.answer.index, path: [...r.answer.names, ...name.split('.')].map(stepTo), place: 'data', isObject: true, contract });
       return remote;
     }
     if (r.contract.startsWith('kafka:')) {
@@ -313,8 +329,14 @@ function answersOf(all: readonly Given[], fields: readonly OperationField[] | un
   const part = (path: readonly string[], place: string, names: readonly string[], contract?: string): MessagePart => ({ at: 0, path: path.map(stepTo), place, names, isObject: true, contract });
   if (!fields) return all.map((x) => part(x.path, 'body', x.names));
   // each field of a GraphQL operation has its own function in the other service
-  return all.flatMap(({ path, names: [first, ...names] }) =>
-    fields.filter((f) => first === undefined || f.name === first).map((f) => part(first === undefined ? [...path, f.name] : path, 'data', names, f.contract)),
+  return all.flatMap(({ path, names }) =>
+    fields.flatMap((f) => {
+      const key = f.name.split('.');
+      // the whole answer is in the result, or the code reads the answer by its
+      // names and the field is a start of them
+      if (names.length === 0) return [part([...path, ...key], 'data', [], f.contract)];
+      return key.every((k, i) => names[i] === k) ? [part(path, 'data', names.slice(key.length), f.contract)] : [];
+    }),
   );
 }
 
