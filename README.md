@@ -36,8 +36,8 @@ against `SHA256SUMS` from the same release:
 
 <!-- x-release-please-start-version -->
 ```bash
-base=https://github.com/panoptiorg/panoptife-ts/releases/download/v1.0.0
-file=panoptiorg-panoptife-ts-1.0.0.tgz
+base=https://github.com/panoptiorg/panoptife-ts/releases/download/v1.1.0
+file=panoptiorg-panoptife-ts-1.1.0.tgz
 curl -fLO $base/$file -O $base/SHA256SUMS
 shasum -a 256 -c --ignore-missing SHA256SUMS
 npm install -g ./$file

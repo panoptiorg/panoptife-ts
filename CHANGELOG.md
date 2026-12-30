@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/panoptiorg/panoptife-ts/compare/v1.0.0...v1.1.0) (2026-12-30)
+
+
+### Features
+
+* read nested GraphQL fields, and clients that a chain of calls makes ([#14](https://github.com/panoptiorg/panoptife-ts/issues/14)) ([d8e0959](https://github.com/panoptiorg/panoptife-ts/commit/d8e0959fb2d678ac27f03c43ddac642140201c33))
+
 ## [1.0.0](https://github.com/panoptiorg/panoptife-ts/compare/v0.5.0...v1.0.0) (2026-12-27)
 
 
